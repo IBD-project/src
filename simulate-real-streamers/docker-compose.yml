@@ -1,0 +1,119 @@
+services:
+  redis:
+    image: redis:8.2.6-bookworm
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    networks:
+      - redis-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  redis-insight:
+    image: redis/redisinsight:3.8.0
+    ports:
+      - target: 5540
+        published: 5544
+        protocol: tcp
+        mode: host
+    networks:
+      - redis-net
+    volumes:
+      - redis-insight-data:/data
+    environment:
+      RI_ACCEPT_TERMS_AND_CONDITIONS: "true"
+      RI_REDIS_HOST: redis
+      RI_REDIS_PORT: 6379
+      RI_REDIS_ALIAS: Redis
+      RI_REDIS_PASSWORD: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:5540/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  rustfs:
+    image: rustfs/rustfs:1.0.4-glibc
+    ports:
+      - target: 9001   # Console (UI) port
+        published: 9101
+        protocol: tcp
+        mode: host
+    environment:
+      RUSTFS_ROOT_USER: ${S3_ROOT_USER}
+      RUSTFS_ROOT_PASSWORD: ${S3_ROOT_PASSWORD}
+      RUSTFS_REGION_NAME: ${S3_REGION}
+    volumes:
+      - rustfs-data:/data
+    networks:
+      - s3-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/minio/health/live || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  orchestrator:
+    image: ${IMAGE_REGISTRY_URL}/sim-opus/orchestrator:dev
+    build: ./orchestrator
+    ports:
+      - "8000:8000"
+    environment:
+      REDIS_URL: ${REDIS_URL}
+
+      S3_ADMIN_USER: ${S3_ROOT_USER}
+      S3_ADMIN_PASSWORD: ${S3_ROOT_PASSWORD}
+      S3_ENDPOINT_URL: 'http://rustfs:9000'
+      S3_REGION: ${S3_REGION}
+      S3_AUDIO_BUCKET: ${S3_AUDIO_BUCKET}
+
+      STREAMER_DCKR_IMG_NAME: ${IMAGE_REGISTRY_URL}/sim-opus/streamer:dev
+      STREAMER_DCKR_CONTAINER_PREFIX: "opus-device"
+      ENC_KEYS_API_URL: "http://host.docker.internal:7070"
+      AUDIO_GATEWAY_URL: "http://host.docker.internal:4444"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - redis-net
+      - frontend-net
+      - s3-net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/check || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    image: ${IMAGE_REGISTRY_URL}/sim-opus/frontend:dev
+    build: ./frontend
+    ports:
+      - "8888:80"
+    networks:
+      - frontend-net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:80/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  redis-data:
+  redis-insight-data:
+  rustfs-data:
+
+networks:
+  redis-net:
+  frontend-net:
+  s3-net:

@@ -1,0 +1,35 @@
+[package]
+name = "sim-audio-opus-streamer"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+chacha20poly1305 = "0.10.1"
+hex = "0.4"
+
+rand = "0.10.1"
+tokio = { version = "1.38", features = ["full"] }
+hound = "3.5"
+audiopus = "0.2"
+rubato = "5.0.0"
+webm = "2.2.1"
+
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0.149"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1.23.1", features = ["serde", "v4"] }
+
+
+
+reqwest = { version = "0.13.4", features = ["json", "query"] }
+reqwest-middleware = "0.5.2"
+reqwest-tracing = "0.7.1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+
+log = "0.4"
+env_logger = "0.11.10"
+
+tokio-tungstenite = { version = "0.29.0", features = ["rustls-tls-native-roots"] }
+futures-util = "0.3"

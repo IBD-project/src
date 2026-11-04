@@ -1,0 +1,40 @@
+[package]
+name = "orchestrator"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+uuid = { version = "1.23.1", features = ["serde", "v4"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0.149"
+serde_repr = "0.1"
+
+redis = { version = "1.2.1", features = ["tokio-comp", "connection-manager"] }
+
+axum = { version = "0.8.9", features = ["multipart"] }
+tokio = { version = "1.52.3", features = ["full"] }
+reqwest = "0.13.5"
+
+# MIME & file type detection via magic bytes
+infer = "0.22.0"
+
+tokio-stream = { version = "0.1", features = ["sync"] }
+futures-util = "0.3"
+
+chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.23.1"
+
+utoipa = { version = "6.0.0", features = ["axum_extras", "decimal", "uuid"] }
+utoipa-swagger-ui = { version = "10.0.1", features = ["axum"] }
+utoipa-axum = "0.3.0"
+
+bollard = "0.21.1"
+
+aws-sdk-s3 = "1.156.0"
+aws-config = "1.13.0"
+
+
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+log = "0.4.33"
+

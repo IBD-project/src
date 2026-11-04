@@ -1,0 +1,689 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "orchestrator",
+    "description": "",
+    "license": {
+      "name": ""
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/audio": {
+      "get": {
+        "tags": [
+          "Audio Storage"
+        ],
+        "summary": "Download audio file",
+        "operationId": "download_audio_handler",
+        "parameters": [
+          {
+            "name": "file_name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audio file retrieved successfully",
+            "content": {
+              "audio/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid requested file"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Audio Storage"
+        ],
+        "summary": "Upload audio file",
+        "operationId": "upload_audio_handler",
+        "requestBody": {
+          "description": "Audio file to upload",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadAudioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Audio file uploaded (created/replaced) successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MsgResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or missing audio file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Cannot modify this file because one or more active devices are currently using it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioConflictResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error occured"
+          }
+        }
+      }
+    },
+    "/audio/list": {
+      "get": {
+        "tags": [
+          "Audio Storage"
+        ],
+        "summary": "List audio entries",
+        "operationId": "list_audio_entries",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PageSize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audio entries list retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileSystemEntriesPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid queyr params",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error occured"
+          }
+        }
+      }
+    },
+    "/audio/options": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Get status of all devices",
+        "operationId": "get_audio_options",
+        "responses": {
+          "200": {
+            "description": "Get all device status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioOptionsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Get status of all devices",
+        "operationId": "get_all_device_status",
+        "responses": {
+          "200": {
+            "description": "Get all device status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ListDevice"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An error occured"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Create a simulated device",
+        "operationId": "create_simulated_device",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDeviceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successfully created a simulated device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MsgResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No in-memory audio config was created for this device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An error occured"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Delete all simulated devices",
+        "operationId": "delete_all_simulated_devices",
+        "responses": {
+          "200": {
+            "description": "Successfully deleted all services (that simulate device) and return their UUID list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An error occured"
+          }
+        }
+      }
+    },
+    "/devices/{id}": {
+      "delete": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Delete all simulated devices",
+        "operationId": "delete_simulated_device",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Simulated device UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully deleted target service"
+          },
+          "404": {
+            "description": "Target service not found"
+          },
+          "500": {
+            "description": "An error occured"
+          }
+        }
+      }
+    },
+    "/devices/{id}/config": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Retrieve device audio config",
+        "operationId": "get_device_audio_config",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully created a device audio config"
+          },
+          "500": {
+            "description": "An error occured"
+          }
+        }
+      }
+    },
+    "/devices/{id}/logs": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Stream service logs over SSE",
+        "description": "Streams Docker service logs for the simulated device as Server-Sent Events",
+        "operationId": "stream_service_logs_sse",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Simulated device UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-sent events stream of service logs",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "500": {
+            "description": "An error occurred"
+          }
+        }
+      }
+    },
+    "/health/check": {
+      "get": {
+        "tags": [
+          "Health Check"
+        ],
+        "summary": "Health Check",
+        "description": "Health Check",
+        "operationId": "health_check",
+        "responses": {
+          "200": {
+            "description": "Return status of ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MsgResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/check/stream-relay": {
+      "get": {
+        "tags": [
+          "Health Check"
+        ],
+        "summary": "Health Check",
+        "description": "Checks status flags updated by the background monitor worker for external services",
+        "operationId": "stream_relay_health_check",
+        "responses": {
+          "200": {
+            "description": "Get stream relay services health checks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AudioConfig": {
+        "type": "object",
+        "required": [
+          "sample_rate",
+          "num_channels",
+          "chunk_seconds",
+          "s3_audio_key"
+        ],
+        "properties": {
+          "chunk_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "num_channels": {
+            "$ref": "#/components/schemas/u8"
+          },
+          "s3_audio_key": {
+            "type": "string"
+          },
+          "sample_rate": {
+            "$ref": "#/components/schemas/u32"
+          }
+        }
+      },
+      "AudioConflictResponse": {
+        "type": "object",
+        "required": [
+          "msg",
+          "device_ids"
+        ],
+        "properties": {
+          "device_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "msg": {
+            "type": "string"
+          }
+        }
+      },
+      "AudioOptionsResponse": {
+        "type": "object",
+        "required": [
+          "allowed_num_channels",
+          "allowed_sample_rates"
+        ],
+        "properties": {
+          "allowed_num_channels": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          "allowed_sample_rates": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "CreateDeviceRequest": {
+        "type": "object",
+        "required": [
+          "device_id"
+        ],
+        "properties": {
+          "audio_config": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AudioConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "device_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ErrResponse": {
+        "type": "object",
+        "required": [
+          "err"
+        ],
+        "properties": {
+          "err": {
+            "type": "string"
+          }
+        }
+      },
+      "FileSystemEntriesPage": {
+        "type": "object",
+        "required": [
+          "metadata",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileSystemEntry"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PageMetadata"
+          }
+        }
+      },
+      "FileSystemEntry": {
+        "type": "object",
+        "required": [
+          "fs_type",
+          "name"
+        ],
+        "properties": {
+          "fs_type": {
+            "$ref": "#/components/schemas/FileSystemType"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "FileSystemType": {
+        "type": "string",
+        "enum": [
+          "Folder",
+          "File"
+        ]
+      },
+      "HealthStatusResponse": {
+        "type": "object",
+        "required": [
+          "enc_keys_api_ok",
+          "audio_gateway_ok",
+          "message"
+        ],
+        "properties": {
+          "audio_gateway_ok": {
+            "type": "boolean"
+          },
+          "enc_keys_api_ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ListDevice": {
+        "type": "object",
+        "required": [
+          "device_id",
+          "status"
+        ],
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "MsgResponse": {
+        "type": "object",
+        "required": [
+          "msg"
+        ],
+        "properties": {
+          "msg": {
+            "type": "string"
+          }
+        }
+      },
+      "PageMetadata": {
+        "type": "object",
+        "required": [
+          "current_page",
+          "page_size",
+          "total_pages",
+          "total_items"
+        ],
+        "properties": {
+          "current_page": {
+            "type": "integer",
+            "format": "int64",
+            "example": 6,
+            "minimum": 0
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64",
+            "example": 40,
+            "minimum": 0
+          },
+          "total_items": {
+            "type": "integer",
+            "format": "int64",
+            "example": 320,
+            "minimum": 0
+          },
+          "total_pages": {
+            "type": "integer",
+            "format": "int64",
+            "example": 8,
+            "minimum": 0
+          }
+        }
+      },
+      "PageSize": {
+        "type": "string",
+        "enum": [
+          "20",
+          "25",
+          "50",
+          "100"
+        ]
+      },
+      "UploadAudioRequest": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          }
+        }
+      },
+      "u32": {
+        "type": "integer",
+        "format": "int32",
+        "minimum": 0
+      },
+      "u8": {
+        "type": "integer",
+        "format": "int32",
+        "minimum": 0
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Health Check",
+      "description": "Service health check"
+    },
+    {
+      "name": "Settings",
+      "description": "Application settings"
+    },
+    {
+      "name": "Devices",
+      "description": "Simulated devices management"
+    },
+    {
+      "name": "Audio Storage",
+      "description": "Audio File System"
+    }
+  ]
+}

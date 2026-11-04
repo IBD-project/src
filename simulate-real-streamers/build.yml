@@ -1,0 +1,12 @@
+services:
+  streamer:
+    image: ${IMAGE_REGISTRY_URL}/sim-opus/streamer:dev
+    build: ./streamer
+
+  orchestrator:
+    image: ${IMAGE_REGISTRY_URL}/sim-opus/orchestrator:dev
+    build: ./orchestrator
+
+  frontend:
+    image: ${IMAGE_REGISTRY_URL}/sim-opus/frontend:dev
+    build: ./frontend
