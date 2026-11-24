@@ -19,14 +19,35 @@ signal energy, and temporal and spectral features.
 > These requirements are non-negotiable. Everything else in this PRD must align with this section.
 
 
-## 2. Audio Ingestion
+## 2. Actors
+
+- **Streamer**: a device that sends audio to the system.
+- **User**: a person who views/listens to the audio streams.
+- **Admin**: a person who uploads custom reference sounds (see 7.2).
+
+Streamers and users are distinct.
+
+How each actor interacts with the app:
+
+| Actor | Interaction | Protocol | Section |
+|---|---|---|---|
+| Streamer | pushes audio chunks | WebSocket | 5.1, 5.2 |
+| User | views/listens to real-time streams in the DVR UI | HLS | 5.3 |
+| User | uploads an audio file for batch analysis | HTTP POST | 3, 4 |
+| Admin | uploads custom reference sounds | HTTP POST | 7.2 |
+
+Streamers and users never interact directly. A user is not linked to any streamer, so every user can view every
+stream. User accounts, user authorization and device ownership are business logic and out of scope (see 8).
+
+
+## 3. Audio Ingestion
 
 The system collects audio in two ways:
 - **Real-time processing**: short audio packets (chunks) flow continuously over a WebSocket connection.
 - **Batch processing**: the user sends an audio file via HTTP POST, and the server responds with a classification.
 
 
-## 3. Batch Audio Requests
+## 4. Batch Audio Requests
 
 > Side quest.
 
@@ -37,33 +58,27 @@ Given an uploaded audio file, the server responds with a JSON array containing:
 - signal energy
 
 
-## 4. Real-Time Audio Pipeline
+## 5. Real-Time Audio Pipeline
 
 > Application core.
 
-### 4.1 Terminology
 
-- **Streamer**: a device that sends audio to the system.
-- **User**: a person who views/listens to the audio streams.
-
-Streamers and users are distinct.
-
-### 4.2 Ingestion and Processing
+### 5.1 Ingestion and Processing
 
 Multiple streams arrive at the same time. A gateway receives them and places the chunks into a message queue
 (e.g. Kafka).
 
 The queue has two consumers:
-1. **Disk saver**: groups chunks by stream source into 1-minute chunks and writes them to MinIO (S3) storage.
+1. **Disk saver**: groups chunks by stream source into 6-seconds chunks and writes them to MinIO (S3) storage.
 2. **Processor**: feeds chunks into the ML Ops pipeline.
 
-### 4.3 Streamer–Server Protocol
+### 5.2 Streamer–Server Protocol
 
 Streamers and the server must speak the same protocol.
 
 Example: over a WebSocket connection, every N seconds the streamer sends an N-second audio chunk.
 
-### 4.4 Viewing Real-Time Streams
+### 5.3 Viewing Real-Time Streams
 
 - The application must serve real-time streams to users without noticeable delay.
 - Audio compression is out of scope.
@@ -72,7 +87,7 @@ Example: over a WebSocket connection, every N seconds the streamer sends an N-se
   at a specific date.
 
 
-## 5. Security
+## 6. Security
 
 Encryption is not a mandatory requirement.
 
@@ -95,11 +110,11 @@ project, or would it later raise a "who asked?" reaction?
 - Unverified: cost on low-power streamer hardware (e.g. microcontrollers). Laptop numbers assume hardware AES.
 
 
-## 6. Reference Sound Library
+## 7. Reference Sound Library
 
 The sounds that incoming audio is classified against.
 
-### 6.1 Public Datasets
+### 7.1 Public Datasets
 
 The project will probably use existing public datasets:
 - [ESC-50](https://github.com/karolpiczak/ESC-50)
@@ -112,7 +127,7 @@ Tentative approach: iterate over their sounds and store each sound's metadata:
 - signal energy
 - temporal and spectral features
 
-### 6.2 Custom Sounds
+### 7.2 Custom Sounds
 
 The system must support custom sounds to classify against.
 
@@ -120,10 +135,11 @@ The system must support custom sounds to classify against.
   category of sounds.
 - Once uploaded, the sounds are loaded and used for subsequent streams.
 
-## 7. Out of Scope (Current Version)
+## 8. Out of Scope (Current Version)
 
 The current version provides the infrastructure that sits below audio classification. The following are out of
 scope:
 - ML Ops
 - actually performing classification
 - supervised learning
+- any business logic that is not required by Section 1 (e.g. user accounts, user authorization, device ownership)
