@@ -72,15 +72,55 @@ Example: over a WebSocket connection, every N seconds the streamer sends an N-se
   at a specific date.
 
 
-## 5. Security (Open Question)
+## 5. Security
 
 Encryption is not a mandatory requirement.
 
 To evaluate: would adding an encryption layer over the real-time audio streams add real value in an academic
 project, or would it later raise a "who asked?" reaction?
 
+### Decision
 
-## 6. Out of Scope (Current Version)
+`wss://` (WebSocket over TLS) is nice to have. No custom encryption layer.
+
+- `wss://` encrypts every byte of every WebSocket frame, framing included. TLS splits the stream into records of
+  up to 16 KB. Records do not map 1:1 to TCP packets or WebSocket messages.
+- Cost is negligible. Measured with `openssl speed` on a dev laptop: AES-128-GCM ~8.6 GB/s, ChaCha20-Poly1305
+  ~3.4 GB/s, single core.
+- A 500 ms PCM chunk (16 KB at 16 kHz mono, ~88 KB at 44.1 kHz stereo) encrypts in ~2-10 µs.
+- The TLS handshake costs 1 RTT (TLS 1.3), once per connection, not per chunk.
+- Latency comes from chunk buffering, network RTT and the 6 s HLS segments, not from encryption.
+- Custom or end-to-end chunk encryption is rejected. The processor needs plaintext audio, so the server must hold
+  the keys. The result is TLS again, plus key management.
+- Unverified: cost on low-power streamer hardware (e.g. microcontrollers). Laptop numbers assume hardware AES.
+
+
+## 6. Reference Sound Library
+
+The sounds that incoming audio is classified against.
+
+### 6.1 Public Datasets
+
+The project will probably use existing public datasets:
+- [ESC-50](https://github.com/karolpiczak/ESC-50)
+- [UrbanSound8K](https://github.com/ravising-h/Urbansound8k)
+
+These datasets are only building blocks for the acoustic classification engine.
+
+Tentative approach: iterate over their sounds and store each sound's metadata:
+- frequency spectrum
+- signal energy
+- temporal and spectral features
+
+### 6.2 Custom Sounds
+
+The system must support custom sounds to classify against.
+
+- The app admin uploads them via HTTP POST: one request per audio file, or multiple requests for an entire
+  category of sounds.
+- Once uploaded, the sounds are loaded and used for subsequent streams.
+
+## 7. Out of Scope (Current Version)
 
 The current version provides the infrastructure that sits below audio classification. The following are out of
 scope:
