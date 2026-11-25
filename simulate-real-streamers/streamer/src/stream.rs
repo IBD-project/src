@@ -1,5 +1,4 @@
 use audiopus::coder::Encoder as OpusEncoder;
-use chacha20poly1305::aead::Aead;
 use chrono::Utc;
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
@@ -7,14 +6,12 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite::protocol::Message};
 use uuid::Uuid;
 
-use std::sync::Arc;
 use std::time::Duration;
 use tokio::time;
 
-use crate::{SharedState, audio_provision, enc_keys_utils};
+use crate::audio_provision;
 
 async fn send_audio_adc_loop(
-    shared_state: SharedState,
     mut ws_sender: SplitSink<WebSocketStream<MaybeTlsStream<TcpStream>>, Message>,
     mut ws_receiver: SplitStream<WebSocketStream<MaybeTlsStream<TcpStream>>>,
     device_id_bytes: [u8; 16],
@@ -57,25 +54,18 @@ async fn send_audio_adc_loop(
                 payload.extend_from_slice(&start_timestamp.to_le_bytes());
                 payload.extend_from_slice(&opus_stream);
 
-                match encrypt_payload(&shared_state, payload) {
-                    Ok(enc_payload) => {
-                        if let Err(e) = ws_sender
-                            .send(Message::Binary(enc_payload.into()))
-                            .await
-                        {
-                            log::error!("Server interrupted WebSocket connection on send: {}", e);
-                            panic!("Server interrupted WebSocket connection on send: {}", e);
-                        } else {
-                            log::info!(
-                                "device='{}' published {} AUDIO ADC samples through websockets",
-                                device_id,
-                                pcm_chunk.len()
-                            );
-                        }
-                    }
-                    Err(_) => {
-                        log::error!("Failed to encrypt audio payload");
-                    }
+                if let Err(e) = ws_sender
+                    .send(Message::Binary(payload.into()))
+                    .await
+                {
+                    log::error!("Server interrupted WebSocket connection on send: {}", e);
+                    panic!("Server interrupted WebSocket connection on send: {}", e);
+                } else {
+                    log::info!(
+                        "device='{}' published {} AUDIO ADC samples through websockets",
+                        device_id,
+                        pcm_chunk.len()
+                    );
                 }
             }
             msg = ws_receiver.next() => {
@@ -111,34 +101,7 @@ async fn send_audio_adc_loop(
     }
 }
 
-fn encrypt_payload(shared_state: &SharedState, plaintext_payload: Vec<u8>) -> Result<Vec<u8>, ()> {
-    let nonce_bytes = rand::random::<[u8; 12]>();
-
-    let nonce = chacha20poly1305::Nonce::from(nonce_bytes);
-
-    let Some(enc_key) = enc_keys_utils::get_curr_enc_key(shared_state) else {
-        log::error!("No encryption key configured");
-        return Err(());
-    };
-
-    match enc_key.cipher.encrypt(&nonce, plaintext_payload.as_ref()) {
-        Ok(ciphertext) => {
-            // Packet: [Key UUID (16 bytes)] + [Nonce (12 bytes)] + [Ciphertext + Tag (N + 16)]
-            let mut enc_payload = Vec::with_capacity(16 + 12 + ciphertext.len());
-            enc_payload.extend_from_slice(enc_key.key_id.as_bytes());
-            enc_payload.extend_from_slice(&nonce_bytes);
-            enc_payload.extend_from_slice(&ciphertext);
-            Ok(enc_payload)
-        }
-        Err(e) => {
-            log::error!("Encryption error: {:?}", e);
-            Err(())
-        }
-    }
-}
-
 pub async fn websocket_connection_handler(
-    shared_state: SharedState,
     device_id_bytes: [u8; 16],
     device_id: Uuid,
     audio_gateway_url: String,
@@ -173,7 +136,6 @@ pub async fn websocket_connection_handler(
                 let (write, read) = ws_stream.split();
 
                 send_audio_adc_loop(
-                    Arc::clone(&shared_state),
                     write,
                     read,
                     device_id_bytes,
@@ -203,59 +165,7 @@ pub async fn websocket_connection_handler(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chacha20poly1305::{ChaCha20Poly1305, KeyInit};
-    use chrono::Utc;
-    use std::sync::RwLock;
     use tokio::net::TcpListener;
-    use crate::AppState;
-    use crate::enc_keys_utils::EncKey;
-
-    fn create_test_state(device_id: Uuid) -> SharedState {
-        let key_id = Uuid::new_v4();
-        let cipher = ChaCha20Poly1305::new_from_slice(&[1u8; 32]).unwrap();
-        let now = Utc::now().naive_utc();
-        let enc_key = EncKey {
-            device_id,
-            key_id,
-            cipher,
-            created_at: now - chrono::Duration::hours(1),
-            valid_until: now + chrono::Duration::hours(1),
-            grace_period_until: now + chrono::Duration::hours(2),
-        };
-        Arc::new(RwLock::new(AppState::new(enc_key, device_id)))
-    }
-
-    #[test]
-    fn test_encrypt_payload_success() {
-        let device_id = Uuid::new_v4();
-        let state = create_test_state(device_id);
-        let plaintext = vec![1, 2, 3, 4];
-        let encrypted = encrypt_payload(&state, plaintext).expect("Encryption failed");
-
-        // key_id (16) + nonce (12) + ciphertext (4) + poly1305 tag (16) = 48
-        assert_eq!(encrypted.len(), 16 + 12 + 4 + 16);
-    }
-
-    #[test]
-    fn test_encrypt_payload_no_key_fails() {
-        let device_id = Uuid::new_v4();
-        let key_id = Uuid::new_v4();
-        let cipher = ChaCha20Poly1305::new_from_slice(&[1u8; 32]).unwrap();
-        let now = Utc::now().naive_utc();
-        // Expired key
-        let enc_key = EncKey {
-            device_id,
-            key_id,
-            cipher,
-            created_at: now - chrono::Duration::hours(5),
-            valid_until: now - chrono::Duration::hours(4),
-            grace_period_until: now - chrono::Duration::hours(3),
-        };
-        let state = Arc::new(RwLock::new(AppState::new(enc_key, device_id)));
-        let plaintext = vec![1, 2, 3, 4];
-        let res = encrypt_payload(&state, plaintext);
-        assert!(res.is_err());
-    }
 
     #[tokio::test]
     #[should_panic(expected = "Server interrupted WebSocket connection")]
@@ -275,7 +185,6 @@ mod tests {
         let (write, read) = ws_stream.split();
 
         let device_id = Uuid::new_v4();
-        let state = create_test_state(device_id);
         let pcm_buffer = vec![0.0f32; 16000];
         let mut opus_encoder = audio_provision::create_opus_encoder(8000, 1);
 
@@ -283,7 +192,6 @@ mod tests {
 
         // This should panic because server closed the connection
         send_audio_adc_loop(
-            state,
             write,
             read,
             *device_id.as_bytes(),
@@ -298,24 +206,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_send_audio_adc_packet_format_and_decryption() {
+    async fn test_send_audio_adc_packet_format() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
 
         let device_id = Uuid::new_v4();
-        let key_id = Uuid::new_v4();
-        let cipher_key = [7u8; 32];
-        let cipher = ChaCha20Poly1305::new_from_slice(&cipher_key).unwrap();
-        let now = Utc::now().naive_utc();
-        let enc_key = EncKey {
-            device_id,
-            key_id,
-            cipher,
-            created_at: now - chrono::Duration::hours(1),
-            valid_until: now + chrono::Duration::hours(1),
-            grace_period_until: now + chrono::Duration::hours(2),
-        };
-        let state = Arc::new(RwLock::new(AppState::new(enc_key, device_id)));
 
         let server_handle = tokio::spawn(async move {
             let (stream, _) = listener.accept().await.unwrap();
@@ -323,26 +218,17 @@ mod tests {
             
             // Receive first audio packet
             if let Some(Ok(Message::Binary(bin))) = ws_stream.next().await {
-                assert!(bin.len() >= 16 + 12 + 16);
-                let received_key_id = Uuid::from_slice(&bin[0..16]).unwrap();
-                assert_eq!(received_key_id, key_id);
-                let nonce = chacha20poly1305::Nonce::from_slice(&bin[16..28]);
-                let ciphertext = &bin[28..];
-
-                let server_cipher = ChaCha20Poly1305::new_from_slice(&cipher_key).unwrap();
-                let decrypted = server_cipher.decrypt(nonce, ciphertext).expect("Decryption failed");
-
-                // Decrypted: [device_id 16b][timestamp 8b][webm opus stream]
-                assert!(decrypted.len() >= 24);
-                let received_dev_id = Uuid::from_slice(&decrypted[0..16]).unwrap();
+                // Packet: [device_id 16b][timestamp 8b][webm opus stream]
+                assert!(bin.len() >= 24);
+                let received_dev_id = Uuid::from_slice(&bin[0..16]).unwrap();
                 assert_eq!(received_dev_id, device_id);
 
                 let mut ts_bytes = [0u8; 8];
-                ts_bytes.copy_from_slice(&decrypted[16..24]);
+                ts_bytes.copy_from_slice(&bin[16..24]);
                 let ts = i64::from_le_bytes(ts_bytes);
                 assert!(ts > 0);
 
-                let webm_data = &decrypted[24..];
+                let webm_data = &bin[24..];
                 assert!(!webm_data.is_empty(), "WebM stream must not be empty");
             } else {
                 panic!("Expected binary message from client");
@@ -359,7 +245,6 @@ mod tests {
         // Run send_audio_adc_loop in background and wait for server to receive
         let loop_handle = tokio::spawn(async move {
             send_audio_adc_loop(
-                state,
                 write,
                 read,
                 *device_id.as_bytes(),
