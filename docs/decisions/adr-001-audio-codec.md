@@ -26,63 +26,6 @@ The codec must satisfy all of the following:
 | FLAC | Lossless | ~300–800 kbps | High | Good (most modern engines) |
 | PCM (WAV) | Uncompressed | 705–1411 kbps (16-bit 44.1 kHz mono/stereo) | Extreme | Good |
 
-### Storage estimates
-
-Computed as `bitrate / 8 × duration`, per stream.
-
-| Codec | 1 hour | 1 day | 1 week |
-|---|---|---|---|
-| Opus | 14.4 MB (32 kbps) – 28.8 MB (64 kbps) | 345.6 MB – 691.2 MB | 2.42 GB – 4.84 GB |
-| AAC | 28.8 MB (64 kbps) – 57.6 MB (128 kbps) | 691.2 MB – 1.38 GB | 4.84 GB – 9.68 GB |
-| MP3 | 57.6 MB (128 kbps) – 86.4 MB (192 kbps) | 1.38 GB – 2.07 GB | 9.68 GB – 14.52 GB |
-| FLAC | 135 MB (300 kbps) – 360 MB (800 kbps) | 3.24 GB – 8.64 GB | 22.68 GB – 60.48 GB |
-| PCM (WAV) | 317.25 MB (705 kbps) – 634.95 MB (1411 kbps) | 7.61 GB – 15.24 GB | 53.30 GB – 106.67 GB |
-
-### Codec notes
-
-**Linear PCM (WAV)**
-- Network: impractical for periodic live pushes over constrained networks.
-  Mono 16 kHz 16-bit uses ~256 kbps; stereo 44.1 kHz needs ~1.4 Mbps.
-- Storage and playback: inflates S3 storage and player bandwidth by orders of magnitude.
-- ML: the reference format inside server memory (no decode cost, bit-exact samples), but unsuitable across network boundaries.
-
-**FLAC**
-- Network: roughly 50–60% smaller than PCM, still too heavy for real-time periodic chunk uploads on constrained links.
-- Storage and playback: supported by modern browsers, but S3 egress stays high.
-- ML: bit-exact; suited to archival or forensic work where lossy artifacts are unacceptable.
-
-**MP3**
-- Network: bitrate-to-fidelity ratio is worse than [AAC](https://en.wikipedia.org/wiki/Advanced_Audio_Coding) and Opus.
-- Storage and playback: universal client support.
-- ML: encoder delay and bit-reservoir padding complicate concatenating chunks and aligning timestamps.
-
-**AAC**
-- Network: standard across mobile and web; good fidelity at 48–64 kbps.
-- Storage and playback: the de facto format for HLS/DASH and MP4 across iOS Safari, Chrome, and Firefox.
-- ML: decodes reliably with `ffmpeg` or `torchaudio`. Drawbacks are higher algorithmic latency and patent licensing, compared with open standards.
-
-**Opus** ([RFC 6716](https://tools.ietf.org/html/rfc6716))
-- Network: designed for low-latency streaming (5–20 ms frames). At 24–32 kbps (speech) or 48–64 kbps (general sound events) it keeps a small footprint.
-- Storage and playback: supported by all modern browsers through the `<audio>` tag when packaged in `WebM` or `Ogg` containers.
-- ML: current audio classification backbones ([AST](https://arxiv.org/abs/2104.01778), [BEATs](https://arxiv.org/abs/2212.09058), [Whisper](https://github.com/openai/whisper), [YAMNet](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet)) are reported to tolerate lossy compression at bitrates ≥ 32 kbps.
-
-### Background: lossy compression and codec limits
-
-*Lossy* means the encoder permanently discards data it judges negligible or masked to human hearing.
-The original waveform cannot be reconstructed byte-for-byte. Data is lost in:
-- High-frequency cutoff
-- Psychoacoustic masking
-- Quantization noise
-
-A codec does not fix a single bitrate or frequency range; the encoder is configured with:
-- **Target bitrate** (e.g. 32, 64, 128 kbps)
-- **Bitrate mode**: constant (CBR) or variable (VBR)
-- **Input sample rate** of the raw PCM fed to the encoder (e.g. 16, 44.1, 48 kHz)
-
-Each codec does impose limits on those choices:
-- **Bitrate bounds**: MP3 cannot exceed 320 kbps; Opus covers 6–510 kbps.
-- **Internal low-pass filtering**: at low bitrates the encoder cuts higher frequencies automatically to stay within budget.
-
 ## Decision
 Use **Opus** inside a **WebM** container (see [ADR-002](adr-002-opus-container.md)) for all three stages:
 
@@ -90,18 +33,25 @@ Use **Opus** inside a **WebM** container (see [ADR-002](adr-002-opus-container.m
 2. **ML pipeline:** on receipt, decode each chunk in memory with `libopus`, `ffmpeg`, or `torchaudio` to 16 kHz or 22.05 kHz float32 PCM, and extract Mel-spectrograms from that buffer.
 3. **S3 and browser playback:** store the aggregated chunks or chunk manifests in S3 as `.webm` (or `.opus` / `.ogg`); the browser plays them with the HTML5 `<audio>` element or Media Source Extensions (MSE).
 
-```
-+-------------------------------------------------------------+
-| Container (.webm, .ogg, .mp4, .mkv)                         |
-|                                                             |
-|  [Header & Metadata]  -> Duration, Sample Rate, Tags        |
-|  [Synchronization]    -> Timestamps, Chunks, Packet Index   |
-|                                                             |
-|  +-------------------------------------------------------+  |
-|  | Codec Stream (e.g., Opus, AAC, Vorbis)                |  |
-|  | Raw compressed frames of binary audio data            |  |
-|  +-------------------------------------------------------+  |
-+-------------------------------------------------------------+
+```mermaid
+flowchart TD
+    subgraph Container["Container (.webm, .ogg, .mp4, .mkv)"]
+        direction TB
+        
+        subgraph TopSection[" "]
+            direction LR
+            H["Header & Metadata"] --> H_Desc["Duration, Sample Rate, Tags"]
+            S["Synchronization"] --> S_Desc["Timestamps, Chunks, Packet Index"]
+        end
+
+        subgraph Codec["Codec Stream (e.g., Opus, AAC, Vorbis)"]
+            Data["Raw compressed frames of binary audio data"]
+        end
+
+        TopSection ~~~ Codec
+    end
+
+    style TopSection fill:none,stroke:none
 ```
 
 ## Alternatives Considered

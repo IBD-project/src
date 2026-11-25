@@ -55,6 +55,25 @@ flowchart LR
     HS --> HLS
 ```
 
+```mermaid
+flowchart TD
+    subgraph Frontend ["Frontend (React)"]
+        nginx["Nginx"]
+    end
+
+    hls["hls-server"]
+    core["core-backend"]
+    pg[("Postgres")]
+    s3_streams[("S3<br/>bucket: real-time-streams")]
+    s3_datasets[("S3<br/>buckets: only acoustic classification datasets")]
+
+    nginx --> hls
+    nginx --> core
+    hls --> s3_streams
+    core --> pg
+    core --> s3_datasets
+```
+
 ## 02 Tech Stack
 Tools and technologies used in the project:
 
@@ -75,6 +94,14 @@ How data moves through the application:
 5. **hls server** handles user requests by responding with S3 chunk
 
 
+
+## S3 buckets
+- real-time-streams
+- each dataset must have its own bucket, e.g.
+  - acustic-classification-dataset-1
+  - acustic-classification-dataset-2
+  - ....
+  - acustic-classification-dataset-n
 
 ## Audio disk saver
 
@@ -128,6 +155,112 @@ processing framework that solves these issues by design.
 Tools such as **Apache Flink**, **Kafka Streams**, or **Apache Spark** provide native
 `TumblingWindow(1 minute)` aggregations with built-in handling for ordering,
 late arrivals, and fault tolerance.
+
+
+## How should audio-disk-saver keep state
+
+Redis HashMap named `tumbling-windows`
+- Key: `stream-<UUID>`
+- Value:
+```json
+[
+  {
+    "start_timestamp": unix_value
+    "audio_data": Vec<u8>
+  }
+]
+```
+
+
+### Assumming a continous flow (no packets lost / delayed)
+
+Each stream has its own window.
+It works by appending audio packet in hashmap value
+e.g.
+
+- step 1: window is empty, 1 packet arrives
+window becomes:
+```json
+[
+  {
+    "start_timestamp": t0,
+    "audio_data": [...]
+  }
+]
+```
+
+- step 2: window has 1 element, 1 packet arrives
+window becomes
+```json
+[
+  {
+    "start_timestamp": t0,
+    "audio_data": [...]
+  },
+  {
+    "start_timestamp": t1,
+    "audio_data": [...]
+  }
+]
+```
+
+- step 3: window has 2 elements, 1 packet arrives
+window becomes
+```json
+[
+  {
+    "start_timestamp": t0,
+    "audio_data": [...]
+  },
+  {
+    "start_timestamp": t1,
+    "audio_data": [...]
+  },
+  {
+    "start_timestamp": t2,
+    "audio_data": [...]
+  }
+]
+```
+
+- final step 4: window has 5 elements, 1 packet arrives
+audio-disk-saver concatenates all data from tumbling window, then appends current packet
+places the result in S3 storage on
+bucket `real-time-streams`: `stream-<UUID>/<start_UNIX_timestamp>.webm`
+
+### How to handle continous timestamps in flows
+
+Let's say streamer engages to send 500ms packages every 500ms.
+Are there any guarantees that ADC sampler will mark `t1 == t0 + 500ms`?
+Or should a 10-20% error be accepted?
+
+
+### What happens with tumnling window when a packet is really missed
+
+Appending a packet to a window that is clearly missing some data is clearly not a sollution.
+Since S3 will store from `t0`.
+
+I see 2 sollutions to this problem, both of them imply discarding tumbling window and starting a fresh one
+1. dump eveything from window in S3 storage (6-seconds segment storage will not be respected, but data will kept)
+2. don't save remaining segments from window
+
+### how hls-server should seek data
+
+should there any be constrains regarding how `audio-disk-saver` samples data from Kafka message queue
+(e.g. when being converted to RFC 3339, all start timestamps for chunks stored in S3 must have the number for seconds divisible by 6 and microseconds === 0,
+this makes it easy and deterministic to search, but requires additional checks)?
+
+should hls-server by provided by the user an UNIX timestamp and return the chunk that contains it?
+
+> hls-server will expose a `GET /chunk?stream=<UUID>&start_timestamp=<unix timestamp>` endpoint (or something similar)
+
+### frontend real time streaming
+
+How should client interact with previous endpoint?
+Are there any restriction regarding unix timestamp (e.g. hls-server to accept only exact seconds divisible by 6)?
+How should frontend client keep up with the track? Make a request every 6 seconds (or a few seconds in advance)? should it sleep or active poll?
+
+
 
 ## Out of scope
 - K8
