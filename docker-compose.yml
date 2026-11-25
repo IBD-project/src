@@ -133,6 +133,29 @@ services:
       retries: 3
       start_period: 10s
 
+  core-backend:
+    image: core-backend:latest
+    build: ./core-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      LISTEN_ADDR: 0.0.0.0:8080
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      RUST_LOG: core_backend=info
+    networks:
+      - db-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/health/check || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    
+
 networks:
   kafka-net:
   db-net:
