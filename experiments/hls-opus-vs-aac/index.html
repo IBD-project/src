@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>HLS: Opus fMP4 vs AAC fMP4</title>
+<style>
+  body { font: 14px system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  button { margin: 0 .25rem .5rem 0; }
+  pre { background: #f4f4f4; padding: .75rem; max-height: 22rem; overflow: auto; }
+  audio { width: 100%; margin: .75rem 0; }
+</style>
+<h1>HLS: Opus fMP4 vs AAC fMP4</h1>
+<p>60 s of a 440 Hz tone in 6 s segments. A click, gap or dropout at a join (6, 12, 18 ... s) or right after a
+seek is a defect. A clean tone is a pass.</p>
+
+<h2>Browser support</h2>
+<pre id="support"></pre>
+
+<h2>Variant</h2>
+<button data-v="opus">opus (remux)</button>
+<button data-v="aac">aac (continuous)</button>
+<button data-v="naive">aac (naive: tfdt=0 + discontinuity)</button>
+<button data-v="opus-win">opus (per-window remux, as in diagram)</button>
+<button data-v="aac-win">aac (per-window encode, tfdt fixed)</button>
+<audio id="a" controls></audio>
+
+<h2>Seek (listen for a glitch right after)</h2>
+<button data-seek="5.5">5.5 s</button>
+<button data-seek="6">6 s</button>
+<button data-seek="29.9">29.9 s</button>
+<button data-seek="30">30 s</button>
+<button data-seek="47.3">47.3 s</button>
+
+<h2>Log</h2>
+<pre id="log"></pre>
+
+<script src="vendor/hls.min.js"></script>
+<script>
+  const audio = document.getElementById("a");
+  const logEl = document.getElementById("log");
+  const log = (m) => { logEl.textContent += m + "\n"; logEl.scrollTop = logEl.scrollHeight; };
+  let hls = null;
+
+  const types = ['audio/mp4; codecs="opus"', 'audio/mp4; codecs="mp4a.40.2"'];
+  document.getElementById("support").textContent =
+    "userAgent: " + navigator.userAgent + "\n" +
+    "Hls.isSupported(): " + Hls.isSupported() + "\n" +
+    types.map((t) => "MediaSource.isTypeSupported(" + t + "): " +
+      (window.MediaSource ? MediaSource.isTypeSupported(t) : "no MediaSource")).join("\n");
+
+  function load(variant) {
+    if (hls) hls.destroy();
+    logEl.textContent = "";
+    hls = new Hls({ debug: false });
+    hls.on(Hls.Events.MANIFEST_PARSED, (_, d) => log("manifest parsed, levels: " + d.levels.length));
+    hls.on(Hls.Events.FRAG_LOADED, (_, d) => log("loaded " + d.frag.relurl + " start=" + d.frag.start.toFixed(3)));
+    hls.on(Hls.Events.ERROR, (_, d) => log("ERROR " + d.type + " / " + d.details + (d.fatal ? " (FATAL)" : "")));
+    hls.loadSource("out/" + variant + "/index.m3u8");
+    hls.attachMedia(audio);
+    audio.play().catch((e) => log("play() blocked: " + e.message + " (press play)"));
+  }
+
+  document.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => load(b.dataset.v));
+  document.querySelectorAll("[data-seek]").forEach((b) => b.onclick = () => {
+    audio.currentTime = parseFloat(b.dataset.seek);
+    log("seek -> " + b.dataset.seek);
+  });
+  audio.addEventListener("waiting", () => log("waiting (stall) at " + audio.currentTime.toFixed(2)));
+  audio.addEventListener("error", () => log("audio error: " + (audio.error && audio.error.message)));
+</script>

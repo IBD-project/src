@@ -1,7 +1,7 @@
 # HLS vs plain HTTP file retrieval
 
 > Concept note for the hls-server / audio-disk-saver design. Not a decision record.
-> Related: [ADR-001](../decisions/adr-001-audio-codec.md), [ADR-002](../decisions/adr-002-opus-container.md),
+> Related: [ADR-001](../decisions/adr-001-opus-audio-codec.md), [ADR-002](../decisions/adr-002-opus-container.md),
 > [ADR-003](../decisions/adr-003-hls-segment-duration.md).
 
 

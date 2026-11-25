@@ -7,7 +7,7 @@ Accepted
 2026-11-04
 
 ## Context
-A media server ingests live Opus audio from edge devices over WebSockets (see [ADR-001](adr-001-audio-codec.md)).
+A media server ingests live Opus audio from edge devices over WebSockets (see [ADR-001](adr-001-opus-audio-codec.md)).
 Devices send continuous chunks every `<N>` seconds. The server stores the segments in S3 and serves
 them directly to web clients over HTTP, with a possible later migration to HLS/DASH.
 

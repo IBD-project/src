@@ -1,6 +1,6 @@
 # Audio codecs
 
-Background for [ADR-001](../decisions/adr-001-audio-codec.md), which records the decision (Opus). This page
+Background for [ADR-001](../decisions/adr-001-opus-audio-codec.md), which records the decision (Opus). This page
 explains the concepts and compares the candidates; it does not make the decision.
 
 Claims marked **(unverified)** come from the original notes and have not been checked against a source.
@@ -152,9 +152,44 @@ later concatenated for playback.
 | FLAC | Not discussed in the notes |
 | PCM (WAV) | None: raw samples |
 
+## Suitability scores
+
+Grades from 1 (worst) to 5 (best) per scenario. For storage and network bandwidth, 1 = biggest consumption and
+5 = lowest consumption. These are judgment calls derived from the tables and notes above, not measurements;
+scores that rest on **(unverified)** claims are marked with `*`.
+
+| Codec | ML Ops (audio classification) | Playing audio livestream (HLS) | Storage | Network bandwidth |
+|---|---|---|---|---|
+| Opus | 4* | 2* | 5 | 5 |
+| AAC (AAC-LC) | 3* | 5 | 4 | 4 |
+| MP3 | 2* | 3* | 3 | 3 |
+| FLAC | 5 | 2* | 2 | 2 |
+| PCM (WAV) | 5 | 1 | 1 | 1 |
+
+Rationale:
+
+- **ML Ops**: PCM and FLAC are bit-exact, so there is no lossy-artifact risk. Opus is reported to be tolerated by
+  common backbones at ≥ 32 kbps (no measurements). AAC is decoded reliably but pads chunk edges and smears
+  transients (pre-echo). MP3 has encoder delay and bit-reservoir padding, which hurt chunk concatenation and
+  timestamp alignment.
+- **Livestream over HLS**: AAC is the de facto HLS format (see [AAC](#aac)). Opus is listed in this page only
+  with `WebM` / `Ogg` containers; whether HLS can carry it (for example in fragmented MP4) and on which Safari
+  versions is not checked here, hence the low score. MP3 and FLAC support in HLS is not checked either. PCM
+  and FLAC bitrates are too high for live delivery over constrained links.
+- **Storage and network bandwidth**: both follow the bitrate, so they rank identically. They come from the
+  [storage estimates](#storage-estimates) (Opus 14.4–28.8 MB/hour up to PCM 317–635 MB/hour).
+
+Reading the table: no codec wins every column. Opus leads on size, AAC leads on HLS playback, and the
+lossless formats lead on ML fidelity but lose on size. Scores are unweighted; the decision depends on how
+much each scenario matters to the pipeline.
+
 ## Open items
 
 Not verified in this repository. Validate before treating them as facts:
+
+- HLS compatibility: which codecs HLS can carry (Opus in fragmented MP4, FLAC, MP3) and the Safari / iOS
+  versions that play them. This decides the livestream column and the validity of
+  [ADR-001](../decisions/adr-001-opus-audio-codec.md).
 
 - ML robustness at ≥ 32 kbps, and "virtually identical" AAC vs. Opus accuracy at ≥ 64 kbps: no measurements are
   cited. Test against the target model and dataset.

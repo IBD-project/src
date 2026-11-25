@@ -32,7 +32,7 @@ rate, seek granularity and retry cost.
 Requests per listener per minute: 60 s / segment duration (10 at 6 s).
 
 ### Numbers for this system
-Computed as `bitrate / 8 × duration`. Bitrates are taken from [ADR-001](adr-001-audio-codec.md) (Opus) and from
+Computed as `bitrate / 8 × duration`. Bitrates are taken from [ADR-001](adr-001-opus-audio-codec.md) (Opus) and from
 the PCM figure used there (16 kHz, 16-bit, mono = 256 kbps).
 
 | Format | 6 s segment | 60 s segment |

@@ -22,7 +22,7 @@ Each S3 object written by the disk saver is one HLS segment, so live latency is 
 - **Disk saver**: holds up to 6 seconds of chunks per active stream until the window closes and is uploaded.
 - **Processor**: the state it holds is not designed yet. Likely candidates are an overlap buffer for analysis
   windows that cross chunk boundaries, and per-stream decoder state (see below).
-- **Both**: chunks are Opus in WebM ([ADR-001](adr-001-audio-codec.md), [ADR-002](adr-002-opus-container.md)). If
+- **Both**: chunks are Opus in WebM ([ADR-001](adr-001-opus-audio-codec.md), [ADR-002](adr-002-opus-container.md)). If
   the streamer sends a continuous WebM stream cut into pieces, only the first piece carries the container header,
   and every later piece is undecodable without it. This depends on the streamer protocol (PRD 5.2), which is not
   designed yet.
@@ -179,7 +179,7 @@ Not verified (stated from general knowledge of Kafka, not checked against docume
 
 ## References
 - [PRD](../../PRD.md), sections 1, 5.1, 5.2, 5.3
-- [ADR-001](adr-001-audio-codec.md)
+- [ADR-001](adr-001-opus-audio-codec.md)
 - [ADR-002](adr-002-opus-container.md)
 - [ADR-003](adr-003-hls-segment-duration.md)
 - [ADR-004](adr-004-serve-audio-architecture.md)
