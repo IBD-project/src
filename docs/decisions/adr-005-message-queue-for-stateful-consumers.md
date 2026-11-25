@@ -7,37 +7,36 @@ Accepted
 2026-11-24
 
 ## Context
-The [PRD](../../PRD.md) (section 5.1) places a message queue between the gateway that receives streamer chunks over
+The requirements place a message queue between the gateway that receives streamer chunks over
 WebSocket and two consumers:
 1. **Disk saver**: groups chunks by stream source into 6-second chunks and writes them to S3 storage.
 2. **Processor**: feeds chunks into the ML Ops pipeline.
 
-The PRD names Kafka only as an example ("e.g. Kafka"). The question is whether Kafka is the right choice when both
+Kafka is named only as an example. The question is whether Kafka is the right choice when both
 consumers are stateful.
 
-The 6-second grouping matches the HLS segment duration (PRD 5.3, [ADR-003](adr-003-hls-segment-duration.md)).
+The 6-second grouping matches the HLS segment duration.
 Each S3 object written by the disk saver is one HLS segment, so live latency is bounded below by the window length.
 
 ### Why the consumers are stateful
 - **Disk saver**: holds up to 6 seconds of chunks per active stream until the window closes and is uploaded.
 - **Processor**: the state it holds is not designed yet. Likely candidates are an overlap buffer for analysis
   windows that cross chunk boundaries, and per-stream decoder state (see below).
-- **Both**: chunks are Opus in WebM ([ADR-001](adr-001-opus-audio-codec.md), [ADR-002](adr-002-opus-container.md)). If
-  the streamer sends a continuous WebM stream cut into pieces, only the first piece carries the container header,
-  and every later piece is undecodable without it. This depends on the streamer protocol (PRD 5.2), which is not
-  designed yet.
+- **Both**: chunks are Opus in WebM. If the streamer sends a continuous WebM stream cut into pieces, only the first
+  piece carries the container header, and every later piece is undecodable without it. This depends on the
+  streamer protocol, which is not designed yet.
 
 ### What the broker must provide
-| Need | Source |
+| Need | Why |
 |---|---|
-| Deliver every chunk to both consumers independently, each at its own pace | PRD 5.1 |
-| Keep all chunks of one stream in order and on the same consumer instance | Per-stream windowing (PRD 5.1) |
-| Scale consumers horizontally as the number of streams grows | PRD 1 ("scalable") |
+| Deliver every chunk to both consumers independently, each at its own pace | Two consumers read the same chunks |
+| Keep all chunks of one stream in order and on the same consumer instance | Per-stream windowing |
+| Scale consumers horizontally as the number of streams grows | The system must be scalable |
 | Let a crashed consumer rebuild its in-memory state without losing audio | Stateful consumers |
-| Add little latency compared with the 6 s window | PRD 5.3 |
+| Add little latency compared with the 6 s window | Real-time playback |
 
 ### Load estimate
-Computed from the Opus bitrates in ADR-001 (32-64 kbps). No load target exists, so 1000 streams is an example.
+Computed from the Opus ingestion bitrates (32-64 kbps). No load target exists, so 1000 streams is an example.
 
 | Quantity | Value |
 |---|---|
@@ -151,7 +150,7 @@ This is not a broker alternative but a way to implement the consumers.
   connection, one partition). Gaps appear when a streamer disconnects, and the consumer must decide when to close a
   window with missing audio. This is a protocol and consumer decision, not a broker feature.
 - Docker compose gets a Kafka broker, a JVM service to operate.
-- The streamer protocol (PRD 5.2) must carry at least `stream_id`, a sequence number and a capture timestamp per
+- The streamer protocol must carry at least `stream_id`, a sequence number and a capture timestamp per
   chunk, so that windows are deterministic and gaps can be detected.
 
 ## Open questions
@@ -176,10 +175,3 @@ Not verified (stated from general knowledge of Kafka, not checked against docume
 - That browser `MediaRecorder` writes the WebM header only into the first chunk when recording with a timeslice.
 - No proof of concept exists yet. A PoC in `./experiments` should show the two consumer groups, keyed partitions
   and a disk saver killed mid-window that replays from its committed offset.
-
-## References
-- [PRD](../../PRD.md), sections 1, 5.1, 5.2, 5.3
-- [ADR-001](adr-001-opus-audio-codec.md)
-- [ADR-002](adr-002-opus-container.md)
-- [ADR-003](adr-003-hls-segment-duration.md)
-- [ADR-004](adr-004-serve-audio-architecture.md)

@@ -7,12 +7,11 @@ Proposed
 2026-11-24
 
 ## Context
-The [PRD](../../PRD.md) (section 4.4) requires the application to serve real-time audio streams to users
-"without noticeable delay", and suggests HLS with 6-second segments. The UI is a DVR: the user can place the
-cursor at a specific date.
+The application must serve real-time audio streams to users "without noticeable delay". HLS with 6-second
+segments is the suggested protocol. The UI is a DVR: the user can place the cursor at a specific date.
 
 Constraints stated by the developer for this decision:
-- No audio compression on the server-to-user path (PRD 4.4: compression is out of scope).
+- No audio compression on the server-to-user path (compression is out of scope).
 - No adaptive bitrate (ABR). Each stream is served in a single rendition.
 
 HLS delivers a stream as a playlist (`.m3u8`) plus a series of media segments fetched over plain HTTP.
@@ -32,8 +31,8 @@ rate, seek granularity and retry cost.
 Requests per listener per minute: 60 s / segment duration (10 at 6 s).
 
 ### Numbers for this system
-Computed as `bitrate / 8 × duration`. Bitrates are taken from [ADR-001](adr-001-opus-audio-codec.md) (Opus) and from
-the PCM figure used there (16 kHz, 16-bit, mono = 256 kbps).
+Computed as `bitrate / 8 × duration`, for the Opus ingestion bitrates (32-64 kbps) and for PCM at 16 kHz, 16-bit,
+mono (256 kbps).
 
 | Format | 6 s segment | 60 s segment |
 |---|---|---|
@@ -61,8 +60,8 @@ variant playlists.
 ## Alternatives Considered
 
 ### 1-minute segments
-- Pros: one request per listener per minute; matches the 1-minute files the disk saver writes to MinIO
-  (PRD 4.2).
+- Pros: one request per listener per minute; matches the 1-minute files the disk saver was specified to write
+  to MinIO when this ADR was drafted (since changed to 6 s).
 - Cons:
   - Live latency of about three target durations (3 minutes) under the RFC 8216 rule above. This contradicts
     "without noticeable delay".
@@ -94,23 +93,23 @@ variant playlists.
   of audio at the start of the segment.
 - A failed segment download is a retry of 24–192 KB (table above), small enough to retry quietly.
 - A segment boundary is an HLS-standard place to join or discontinue content.
-- Live latency is at least about 18 s for a standards-following player, so the PRD wording "without noticeable
-  delay" cannot be met literally with this choice. The PRD needs to state the acceptable latency.
-- The streamer-to-server protocol sends N-second chunks (PRD 4.3). The packager must group them into 6-second
-  segments, so N should divide 6 evenly (1, 2, 3 or 6 s). [ADR-002](adr-002-opus-container.md) assumed 1 s.
+- Live latency is at least about 18 s for a standards-following player, so the requirement "without noticeable
+  delay" cannot be met literally with this choice. The requirement needs to state the acceptable latency.
+- The streamer-to-server protocol sends N-second chunks. The packager must group them into 6-second
+  segments, so N should divide 6 evenly (1, 2, 3 or 6 s). 1 s is the working assumption.
 
 ## Open questions
 - **Acceptable latency.** "Without noticeable delay" is not a number. If the target is below about 18 s, the
   segment duration must shrink or LL-HLS must be used. Needs the developer's decision.
-- **Compression conflict.** PRD 4.4 says audio compression is out of scope, but ADR-001 chooses Opus. If segments
-  are uncompressed PCM, the codec/container row of the numbers table changes (192 KB per 6 s segment) and the
+- **Compression conflict.** Audio compression is out of scope, but ingestion uses Opus, a compressed codec. If
+  segments are uncompressed PCM, the codec/container row of the numbers table changes (192 KB per 6 s segment) and the
   container question must be revisited, since HLS media segments are normally MPEG-TS or fMP4 (not checked
   against the spec here).
-- **Container conflict.** ADR-002 states that HLS prefers fMP4 and that WebM would need repackaging. This ADR
-  does not resolve it: segment duration is independent of container, but the packaging step is not designed yet.
-- **DVR storage.** The disk saver writes 1-minute objects to MinIO (PRD 4.2), while HLS serves 6-second
+- **Container conflict.** Chunks are stored as WebM, but HLS prefers fMP4, so WebM would need repackaging. This
+  ADR does not resolve it: segment duration is independent of container, but the packaging step is not designed yet.
+- **DVR storage.** The disk saver was specified to write 1-minute objects to MinIO, while HLS serves 6-second
   segments. How the DVR window is built from MinIO (re-cut, byte ranges, or a separate segment store) is not
-  decided.
+  decided. The disk saver requirement has since changed to 6-second chunks.
 - **Source of the numbers.** The "6 s is the right size" reasoning draws on an AI-generated Netflix-intern
   discussion for VOD. Its claims about CDN cost, Apple recommendations and seek penalties were not verified, and
   it recommends about 2 s (or LL-HLS) for live audio, which is this system's case. Only the arithmetic above and

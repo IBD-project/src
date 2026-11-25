@@ -1,8 +1,6 @@
 # HLS vs plain HTTP file retrieval
 
 > Concept note for the hls-server / audio-disk-saver design. Not a decision record.
-> Related: [ADR-001](../decisions/adr-001-opus-audio-codec.md), [ADR-002](../decisions/adr-002-opus-container.md),
-> [ADR-003](../decisions/adr-003-hls-segment-duration.md).
 
 
 ## 1. Short answer
@@ -58,7 +56,7 @@ gaps and seeks by date. No custom client logic is needed for any of this.
 |---|---|---|
 | Server work | Serve files | Serve files + generate playlist |
 | Client work | Polling, joining segments, seeking: all custom | Player library handles it |
-| Container | WebM works (ADR-002 stays) | fMP4 or MPEG-TS only, not WebM |
+| Container | WebM works | fMP4 or MPEG-TS only, not WebM |
 | Gapless join between segments | Needs Media Source Extensions code anyway (inference, not tested) | Built in |
 
 Plain HTTP is enough to play **one** past segment: `<audio src="...webm">` works. It is not enough for continuous
@@ -144,7 +142,7 @@ Not checked: how the edit list and pre-roll rules interact with fMP4 segments th
 - Apple's HLS specification does not cover Opus. Safari playback is not guaranteed.
 - Chrome, Firefox and Edge through `hls.js` are expected to work, but this depends on each browser's MSE support
   and was not tested.
-- If Safari support is required, Opus over HLS is a risk. The alternative would be AAC, which ADR-001 rejected.
+- If Safari support is required, Opus over HLS is a risk. The alternative would be AAC.
 
 
 ## 6. Sources

@@ -27,7 +27,7 @@ The codec must satisfy all of the following:
 | PCM (WAV) | Uncompressed | 705–1411 kbps (16-bit 44.1 kHz mono/stereo) | Extreme | Good |
 
 ## Decision
-Use **Opus** inside a **WebM** container (see [ADR-002](adr-002-opus-container.md)) for all three stages:
+Use **Opus** inside a **WebM** container for all three stages:
 
 1. **Edge-to-server ingestion:** the client (browser `MediaRecorder` or native agent) encodes to Opus at **32–64 kbps**.
 2. **ML pipeline:** on receipt, decode each chunk in memory with `libopus`, `ffmpeg`, or `torchaudio` to 16 kHz or 22.05 kHz float32 PCM, and extract Mel-spectrograms from that buffer.
@@ -85,7 +85,7 @@ flowchart TD
 - The server must decode Opus to PCM before feature extraction.
 - Opus is lossy; any use case needing bit-exact audio (archival, forensics) needs a separate FLAC or PCM path.
 - At 48–64 kbps Opus is reported to preserve the full 20 kHz (fullband) spectrum, which serves both browser playback and high-frequency ML features.
-- Opus requires a `WebM` or `Ogg` container; the choice is recorded in [ADR-002](adr-002-opus-container.md).
+- Opus requires a `WebM` or `Ogg` container; WebM is used here.
 - Legacy Apple devices running software from before 2021 are not supported by this choice.
 
 ## Open questions

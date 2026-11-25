@@ -1,7 +1,6 @@
 # Audio codecs
 
-Background for [ADR-001](../decisions/adr-001-opus-audio-codec.md), which records the decision (Opus). This page
-explains the concepts and compares the candidates; it does not make the decision.
+Explains audio codec concepts and compares the candidates. This page does not make a decision.
 
 Claims marked **(unverified)** come from the original notes and have not been checked against a source.
 They are collected in [Open items](#open-items).
@@ -11,8 +10,7 @@ They are collected in [Open items](#open-items).
 - A **codec** compresses and decompresses the audio signal (Opus, AAC, MP3, FLAC).
 - A **container** wraps the compressed frames with metadata and synchronization (`.webm`, `.ogg`, `.mp4`,
   `.mkv`). The same codec can live in different containers.
-- Opus must be packaged in `WebM` or `Ogg`; the choice is recorded in
-  [ADR-002](../decisions/adr-002-opus-container.md).
+- Opus must be packaged in `WebM` or `Ogg`.
 
 ```mermaid
 flowchart TD
@@ -188,8 +186,8 @@ much each scenario matters to the pipeline.
 Not verified in this repository. Validate before treating them as facts:
 
 - HLS compatibility: which codecs HLS can carry (Opus in fragmented MP4, FLAC, MP3) and the Safari / iOS
-  versions that play them. This decides the livestream column and the validity of
-  [ADR-001](../decisions/adr-001-opus-audio-codec.md).
+  versions that play them. This decides the livestream column and whether Opus
+  works for HLS playback.
 
 - ML robustness at ≥ 32 kbps, and "virtually identical" AAC vs. Opus accuracy at ≥ 64 kbps: no measurements are
   cited. Test against the target model and dataset.
