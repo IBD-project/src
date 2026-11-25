@@ -154,6 +154,40 @@ services:
       retries: 3
       start_period: 10s
 
+  audio-disk-saver:
+    image: audio-disk-saver:latest
+    build: ./audio-disk-saver
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    environment:
+      LISTEN_ADDR: 0.0.0.0:8081
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_TOPIC: audio-streams
+      KAFKA_GROUP_ID: audio-disk-saver
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      S3_ENDPOINT: http://rustfs:9000
+      S3_BUCKET: real-time-streams
+      S3_ACCESS_KEY: ${S3_ROOT_USER}
+      S3_SECRET_KEY: ${S3_ROOT_PASSWORD}
+      S3_REGION: ${S3_REGION}
+      IDLE_TIMEOUT_MS: 2500
+      RUST_LOG: audio_disk_saver=info
+    networks:
+      - kafka-net
+      - db-net
+      - s3-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/health/check || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
     
 
 networks:
