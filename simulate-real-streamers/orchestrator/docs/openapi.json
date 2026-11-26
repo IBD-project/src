@@ -86,7 +86,7 @@
             }
           },
           "409": {
-            "description": "Cannot modify this file because one or more active devices are currently using it",
+            "description": "Cannot modify this file because one or more active audio streamers are currently using it",
             "content": {
               "application/json": {
                 "schema": {
@@ -97,6 +97,194 @@
           },
           "500": {
             "description": "Internal server error occured"
+          }
+        }
+      }
+    },
+    "/audio-streamers": {
+      "get": {
+        "tags": [
+          "Audio Streamers"
+        ],
+        "summary": "Get status of all audio streamers",
+        "operationId": "get_all_streamer_status",
+        "responses": {
+          "200": {
+            "description": "Get all audio streamer status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ListAudioStreamer"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An error occured"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Audio Streamers"
+        ],
+        "summary": "Create a simulated audio streamer",
+        "operationId": "create_simulated_streamer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAudioStreamerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successfully created a simulated audio streamer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MsgResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No in-memory audio config was created for this audio streamer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An error occured"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Audio Streamers"
+        ],
+        "summary": "Delete all simulated audio streamers",
+        "operationId": "delete_all_simulated_streamers",
+        "responses": {
+          "200": {
+            "description": "Successfully deleted all services (that simulate audio streamers) and return their UUID list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An error occured"
+          }
+        }
+      }
+    },
+    "/audio-streamers/{id}": {
+      "delete": {
+        "tags": [
+          "Audio Streamers"
+        ],
+        "summary": "Delete a simulated audio streamer",
+        "operationId": "delete_simulated_streamer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Simulated audio streamer UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully deleted target service"
+          },
+          "404": {
+            "description": "Target service not found"
+          },
+          "500": {
+            "description": "An error occured"
+          }
+        }
+      }
+    },
+    "/audio-streamers/{id}/config": {
+      "get": {
+        "tags": [
+          "Audio Streamers"
+        ],
+        "summary": "Retrieve audio streamer audio config",
+        "operationId": "get_streamer_audio_config",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved audio streamer audio config"
+          },
+          "500": {
+            "description": "An error occured"
+          }
+        }
+      }
+    },
+    "/audio-streamers/{id}/logs": {
+      "get": {
+        "tags": [
+          "Audio Streamers"
+        ],
+        "summary": "Stream service logs over SSE",
+        "description": "Streams Docker service logs for the simulated audio streamer as Server-Sent Events",
+        "operationId": "stream_service_logs_sse",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Simulated audio streamer UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-sent events stream of service logs",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "500": {
+            "description": "An error occurred"
           }
         }
       }
@@ -160,11 +348,11 @@
         "tags": [
           "Settings"
         ],
-        "summary": "Get status of all devices",
+        "summary": "Get supported audio options",
         "operationId": "get_audio_options",
         "responses": {
           "200": {
-            "description": "Get all device status",
+            "description": "Get supported audio options",
             "content": {
               "application/json": {
                 "schema": {
@@ -172,194 +360,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/devices": {
-      "get": {
-        "tags": [
-          "Devices"
-        ],
-        "summary": "Get status of all devices",
-        "operationId": "get_all_device_status",
-        "responses": {
-          "200": {
-            "description": "Get all device status",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ListDevice"
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "An error occured"
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Devices"
-        ],
-        "summary": "Create a simulated device",
-        "operationId": "create_simulated_device",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateDeviceRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successfully created a simulated device",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MsgResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No in-memory audio config was created for this device",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "An error occured"
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Devices"
-        ],
-        "summary": "Delete all simulated devices",
-        "operationId": "delete_all_simulated_devices",
-        "responses": {
-          "200": {
-            "description": "Successfully deleted all services (that simulate device) and return their UUID list",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "format": "uuid"
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "An error occured"
-          }
-        }
-      }
-    },
-    "/devices/{id}": {
-      "delete": {
-        "tags": [
-          "Devices"
-        ],
-        "summary": "Delete all simulated devices",
-        "operationId": "delete_simulated_device",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Simulated device UUID",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successfully deleted target service"
-          },
-          "404": {
-            "description": "Target service not found"
-          },
-          "500": {
-            "description": "An error occured"
-          }
-        }
-      }
-    },
-    "/devices/{id}/config": {
-      "get": {
-        "tags": [
-          "Devices"
-        ],
-        "summary": "Retrieve device audio config",
-        "operationId": "get_device_audio_config",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successfully created a device audio config"
-          },
-          "500": {
-            "description": "An error occured"
-          }
-        }
-      }
-    },
-    "/devices/{id}/logs": {
-      "get": {
-        "tags": [
-          "Devices"
-        ],
-        "summary": "Stream service logs over SSE",
-        "description": "Streams Docker service logs for the simulated device as Server-Sent Events",
-        "operationId": "stream_service_logs_sse",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Simulated device UUID",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Server-sent events stream of service logs",
-            "content": {
-              "text/event-stream": {}
-            }
-          },
-          "500": {
-            "description": "An error occurred"
           }
         }
       }
@@ -440,18 +440,18 @@
         "type": "object",
         "required": [
           "msg",
-          "device_ids"
+          "streamer_ids"
         ],
         "properties": {
-          "device_ids": {
+          "msg": {
+            "type": "string"
+          },
+          "streamer_ids": {
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             }
-          },
-          "msg": {
-            "type": "string"
           }
         }
       },
@@ -480,10 +480,10 @@
           }
         }
       },
-      "CreateDeviceRequest": {
+      "CreateAudioStreamerRequest": {
         "type": "object",
         "required": [
-          "device_id"
+          "streamer_id"
         ],
         "properties": {
           "audio_config": {
@@ -496,7 +496,7 @@
               }
             ]
           },
-          "device_id": {
+          "streamer_id": {
             "type": "string",
             "format": "uuid"
           }
@@ -573,19 +573,19 @@
           }
         }
       },
-      "ListDevice": {
+      "ListAudioStreamer": {
         "type": "object",
         "required": [
-          "device_id",
+          "streamer_id",
           "status"
         ],
         "properties": {
-          "device_id": {
-            "type": "string",
-            "format": "uuid"
-          },
           "status": {
             "type": "string"
+          },
+          "streamer_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -678,8 +678,8 @@
       "description": "Application settings"
     },
     {
-      "name": "Devices",
-      "description": "Simulated devices management"
+      "name": "Audio Streamers",
+      "description": "Simulated audio streamers management"
     },
     {
       "name": "Audio Storage",

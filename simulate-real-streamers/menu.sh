@@ -1,17 +1,17 @@
 #!/usr/bin/bash
 
 STACK_NAME='sim-real-traffic'
-DCKR_SVC_PREFIX='iot-device'
+DCKR_SVC_PREFIX='opus-streamer'
 
 
 MENU_OPTIONS=(
     "build-all"
     "deploy"
     "stop"
-    "rm-audio-nodes"
+    "rm-audio-streamers"
     "provision"
-    "stress-test-devs"
-    "device-logs"
+    "stress-test-streamers"
+    "streamer-logs"
     "<- EXIT"
 )
 
@@ -32,7 +32,7 @@ function deploy() {
 
 
 function purge_audio_streamers() {
-    for svc in $(docker service ls | grep iot-device_ | awk '{print $2}') ; do
+    for svc in $(docker service ls | grep opus-streamer_ | awk '{print $2}') ; do
         docker service rm $svc
     done
 }
@@ -42,10 +42,10 @@ function stop() {
 }
 
 
-function device_logs() {
-    DEVICE_SERVICES=$(docker service ls | awk '{print $2}' | grep '^iot-device_')
+function streamer_logs() {
+    STREAMER_SERVICES=$(docker service ls | awk '{print $2}' | grep '^opus-streamer_')
 
-    FZF_CHOICE=$(printf "%s\n" "${DEVICE_SERVICES[@]}" | fzf --header "Select simulated IoT Device (logs):")
+    FZF_CHOICE=$(printf "%s\n" "${STREAMER_SERVICES[@]}" | fzf --header "Select simulated Audio Streamer (logs):")
 
     docker service logs $FZF_CHOICE -f
 }
@@ -70,11 +70,11 @@ function open_fzf_menu() {
         "provision")
             provision
             ;;
-        "device-logs")
-            device_logs
+        "streamer-logs")
+            streamer_logs
             ;;
-        "stress-test-devs")
-            stress_test_devs
+        "stress-test-streamers")
+            stress_test_streamers
             ;;
         "<- EXIT"|"")
             return 0
@@ -96,17 +96,17 @@ case "$1" in
     "build-all")
         build_all_images
         ;;
-    "rm-audio-nodes")
+    "rm-audio-streamers")
         purge_audio_streamers
         ;;
     "provision")
         provision
         ;;
-    "device-logs")
-        device_logs
+    "streamer-logs")
+        streamer_logs
         ;;
-    "stress-test-devs")
-        stress_test_devs
+    "stress-test-streamers")
+        stress_test_streamers
         ;;
     *)
         open_fzf_menu

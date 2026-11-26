@@ -14,8 +14,8 @@ use crate::audio_provision;
 async fn send_audio_adc_loop(
     mut ws_sender: SplitSink<WebSocketStream<MaybeTlsStream<TcpStream>>, Message>,
     mut ws_receiver: SplitStream<WebSocketStream<MaybeTlsStream<TcpStream>>>,
-    device_id_bytes: [u8; 16],
-    device_id: &Uuid,
+    streamer_id_bytes: [u8; 16],
+    streamer_id: &Uuid,
 
     pcm_buffer: &[f32],
     sample_rate: u32,
@@ -47,10 +47,10 @@ async fn send_audio_adc_loop(
                     opus_encoder,
                 );
 
-                // Binary format: [DeviceUUID 16b][Start Timestamp 8b][Samples audio_chunks[idx] b]
+                // Binary format: [StreamerUUID 16b][Start Timestamp 8b][Samples audio_chunks[idx] b]
                 let mut payload: Vec<u8> = Vec::with_capacity(16 + 8 + opus_stream.len());
-                log::info!("Packet Device ID = {}", Uuid::from_bytes(device_id_bytes));
-                payload.extend_from_slice(&device_id_bytes);
+                log::info!("Packet Streamer ID = {}", Uuid::from_bytes(streamer_id_bytes));
+                payload.extend_from_slice(&streamer_id_bytes);
                 payload.extend_from_slice(&start_timestamp.to_le_bytes());
                 payload.extend_from_slice(&opus_stream);
 
@@ -62,8 +62,8 @@ async fn send_audio_adc_loop(
                     panic!("Server interrupted WebSocket connection on send: {}", e);
                 } else {
                     log::info!(
-                        "device='{}' published {} AUDIO ADC samples through websockets",
-                        device_id,
+                        "audio_streamer='{}' published {} AUDIO ADC samples through websockets",
+                        streamer_id,
                         pcm_chunk.len()
                     );
                 }
@@ -102,8 +102,8 @@ async fn send_audio_adc_loop(
 }
 
 pub async fn websocket_connection_handler(
-    device_id_bytes: [u8; 16],
-    device_id: Uuid,
+    streamer_id_bytes: [u8; 16],
+    streamer_id: Uuid,
     audio_gateway_url: String,
     
     pcm_buffer: Vec<f32>,
@@ -122,7 +122,7 @@ pub async fn websocket_connection_handler(
         audio_gateway_url.clone()
     };
 
-    let url = format!("{}/ws/audio/ingest/{}", ws_base_url, device_id);
+    let url = format!("{}/ws/audio/ingest/{}", ws_base_url, streamer_id);
 
     loop {
         log::info!(
@@ -138,8 +138,8 @@ pub async fn websocket_connection_handler(
                 send_audio_adc_loop(
                     write,
                     read,
-                    device_id_bytes,
-                    &device_id,
+                    streamer_id_bytes,
+                    &streamer_id,
                     &pcm_buffer,
                     sample_rate,
                     num_channels,
@@ -184,7 +184,7 @@ mod tests {
         let (ws_stream, _) = tokio_tungstenite::connect_async(url).await.unwrap();
         let (write, read) = ws_stream.split();
 
-        let device_id = Uuid::new_v4();
+        let streamer_id = Uuid::new_v4();
         let pcm_buffer = vec![0.0f32; 16000];
         let mut opus_encoder = audio_provision::create_opus_encoder(8000, 1);
 
@@ -194,8 +194,8 @@ mod tests {
         send_audio_adc_loop(
             write,
             read,
-            *device_id.as_bytes(),
-            &device_id,
+            *streamer_id.as_bytes(),
+            &streamer_id,
             &pcm_buffer,
             8000,
             1,
@@ -210,7 +210,7 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
 
-        let device_id = Uuid::new_v4();
+        let streamer_id = Uuid::new_v4();
 
         let server_handle = tokio::spawn(async move {
             let (stream, _) = listener.accept().await.unwrap();
@@ -218,10 +218,10 @@ mod tests {
             
             // Receive first audio packet
             if let Some(Ok(Message::Binary(bin))) = ws_stream.next().await {
-                // Packet: [device_id 16b][timestamp 8b][webm opus stream]
+                // Packet: [streamer_id 16b][timestamp 8b][webm opus stream]
                 assert!(bin.len() >= 24);
-                let received_dev_id = Uuid::from_slice(&bin[0..16]).unwrap();
-                assert_eq!(received_dev_id, device_id);
+                let received_streamer_id = Uuid::from_slice(&bin[0..16]).unwrap();
+                assert_eq!(received_streamer_id, streamer_id);
 
                 let mut ts_bytes = [0u8; 8];
                 ts_bytes.copy_from_slice(&bin[16..24]);
@@ -247,8 +247,8 @@ mod tests {
             send_audio_adc_loop(
                 write,
                 read,
-                *device_id.as_bytes(),
-                &device_id,
+                *streamer_id.as_bytes(),
+                &streamer_id,
                 &pcm_buffer,
                 8000,
                 1,

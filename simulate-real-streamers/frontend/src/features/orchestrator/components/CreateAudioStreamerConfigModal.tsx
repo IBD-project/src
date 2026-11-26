@@ -5,11 +5,11 @@ import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Select';
 import { Input } from '../../../components/ui/Input';
 import { AudioConfig, OrchestratorSettings, AudioItem } from '../types';
-import { Device } from '../../devices/types';
+import { AudioStreamer } from '../../audio-streamers/types';
 import { orchestratorApi } from '../api';
 
-export interface CreateDeviceConfigModalProps {
-  device: Device | null;
+export interface CreateAudioStreamerConfigModalProps {
+  audioStreamer: AudioStreamer | null;
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (config: AudioConfig) => Promise<boolean>;
@@ -17,8 +17,8 @@ export interface CreateDeviceConfigModalProps {
   isSubmitting: boolean;
 }
 
-export const CreateDeviceConfigModal: React.FC<CreateDeviceConfigModalProps> = ({
-  device,
+export const CreateAudioStreamerConfigModal: React.FC<CreateAudioStreamerConfigModalProps> = ({
+  audioStreamer,
   isOpen,
   onClose,
   onSubmit,
@@ -63,7 +63,7 @@ export const CreateDeviceConfigModal: React.FC<CreateDeviceConfigModalProps> = (
     };
   }, [isOpen]);
 
-  if (!device) return null;
+  if (!audioStreamer) return null;
 
   const sampleRateOptions = (settings.allowed_sample_rates || [8000, 12000, 16000, 24000, 48000]).map((sr) => ({
     value: sr,
@@ -97,15 +97,15 @@ export const CreateDeviceConfigModal: React.FC<CreateDeviceConfigModalProps> = (
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Sliders size={18} color="var(--brand-cyan)" />
-          <span>Device Audio Configuration (Initial Setup)</span>
+          <span>Audio Streamer Configuration (Initial Setup)</span>
         </div>
       }
     >
       <form onSubmit={handleSubmit} className="modal-form">
         <div style={{ padding: '10px 14px', background: 'var(--bg-card)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Target IoT Hardware</div>
-          <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{device.name}</div>
-          <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--brand-cyan)' }}>{device.id}</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Target Audio Streamer</div>
+          <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{audioStreamer.name}</div>
+          <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--brand-cyan)' }}>{audioStreamer.id}</div>
         </div>
 
         <Select
@@ -121,7 +121,7 @@ export const CreateDeviceConfigModal: React.FC<CreateDeviceConfigModalProps> = (
               ? 'Loading available audio files...'
               : audioFiles.length === 0
               ? 'No audio files available'
-              : 'Select the S3 audio file for device streaming'
+              : 'Select the S3 audio file for audio streamer playback'
           }
           required
         />

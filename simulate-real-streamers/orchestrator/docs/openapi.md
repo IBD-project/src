@@ -9,13 +9,13 @@
   - [GET /health/check/stream-relay](#get-healthcheckstream-relay)
 - [Settings](#settings)
   - [GET /audio/options](#get-audiooptions)
-- [Devices](#devices)
-  - [GET /devices](#get-devices)
-  - [POST /devices](#post-devices)
-  - [DELETE /devices](#delete-devices)
-  - [DELETE /devices/{id}](#delete-devicesid)
-  - [GET /devices/{id}/config](#get-devicesidconfig)
-  - [GET /devices/{id}/logs](#get-devicesidlogs)
+- [Audio Streamers](#audio-streamers)
+  - [GET /audio-streamers](#get-audio-streamers)
+  - [POST /audio-streamers](#post-audio-streamers)
+  - [DELETE /audio-streamers](#delete-audio-streamers)
+  - [DELETE /audio-streamers/{id}](#delete-audio-streamersid)
+  - [GET /audio-streamers/{id}/config](#get-audio-streamersidconfig)
+  - [GET /audio-streamers/{id}/logs](#get-audio-streamersidlogs)
 - [Audio Storage](#audio-storage)
   - [GET /audio](#get-audio)
   - [POST /audio](#post-audio)
@@ -91,7 +91,7 @@ Application settings
 
 `get_audio_options`
 
-**Get status of all devices**
+**Get supported audio options**
 
 #### Parameters
 
@@ -105,7 +105,7 @@ None.
 
 | Status | Description | Content-Type | Schema |
 |---|---|---|---|
-| 200 | Get all device status | `application/json` | `AudioOptionsResponse` |
+| 200 | Get supported audio options | `application/json` | `AudioOptionsResponse` |
 
 ##### 200 OK – `AudioOptionsResponse`
 
@@ -114,15 +114,15 @@ None.
 | `allowed_num_channels` | array of integer (int32) | no | each min: 0 |  |
 | `allowed_sample_rates` | array of integer (int32) | no | each min: 0 |  |
 
-## Devices
+## Audio Streamers
 
-Simulated devices management
+Simulated audio streamers management
 
-### GET /devices
+### GET /audio-streamers
 
-`get_all_device_status`
+`get_all_streamer_status`
 
-**Get status of all devices**
+**Get status of all audio streamers**
 
 #### Parameters
 
@@ -136,26 +136,26 @@ None.
 
 | Status | Description | Content-Type | Schema |
 |---|---|---|---|
-| 200 | Get all device status | `application/json` | array of `ListDevice` |
+| 200 | Get all audio streamer status | `application/json` | array of `ListAudioStreamer` |
 | 500 | An error occured | – | – |
 
-##### 200 OK – array of `ListDevice`
+##### 200 OK – array of `ListAudioStreamer`
 
 | Field | Type | Optional | Constraints | Description |
 |---|---|---|---|---|
-| *(body)* | array of `ListDevice` | no |  |  |
-| `[].device_id` | string (uuid) | no |  |  |
+| *(body)* | array of `ListAudioStreamer` | no |  |  |
 | `[].status` | string | no |  |  |
+| `[].streamer_id` | string (uuid) | no |  |  |
 
 ##### 500 Internal Server Error
 
 No body.
 
-### POST /devices
+### POST /audio-streamers
 
-`create_simulated_device`
+`create_simulated_streamer`
 
-**Create a simulated device**
+**Create a simulated audio streamer**
 
 #### Parameters
 
@@ -167,9 +167,9 @@ Required: yes
 
 | Content-Type | Schema |
 |---|---|
-| `application/json` | `CreateDeviceRequest` |
+| `application/json` | `CreateAudioStreamerRequest` |
 
-##### `application/json` – `CreateDeviceRequest`
+##### `application/json` – `CreateAudioStreamerRequest`
 
 *No additional properties allowed.*
 
@@ -180,14 +180,14 @@ Required: yes
 | `audio_config.num_channels` | integer (int32, `u8`) | no | min: 0 |  |
 | `audio_config.s3_audio_key` | string | no |  |  |
 | `audio_config.sample_rate` | integer (int32, `u32`) | no | min: 0 |  |
-| `device_id` | string (uuid) | no |  |  |
+| `streamer_id` | string (uuid) | no |  |  |
 
 #### Responses
 
 | Status | Description | Content-Type | Schema |
 |---|---|---|---|
-| 201 | Successfully created a simulated device | `application/json` | `MsgResponse` |
-| 404 | No in-memory audio config was created for this device | `application/json` | `ErrResponse` |
+| 201 | Successfully created a simulated audio streamer | `application/json` | `MsgResponse` |
+| 404 | No in-memory audio config was created for this audio streamer | `application/json` | `ErrResponse` |
 | 500 | An error occured | – | – |
 
 ##### 201 Created – `MsgResponse`
@@ -206,11 +206,11 @@ Required: yes
 
 No body.
 
-### DELETE /devices
+### DELETE /audio-streamers
 
-`delete_all_simulated_devices`
+`delete_all_simulated_streamers`
 
-**Delete all simulated devices**
+**Delete all simulated audio streamers**
 
 #### Parameters
 
@@ -224,7 +224,7 @@ None.
 
 | Status | Description | Content-Type | Schema |
 |---|---|---|---|
-| 200 | Successfully deleted all services (that simulate device) and return their UUID list | `application/json` | array of string (uuid) |
+| 200 | Successfully deleted all services (that simulate audio streamers) and return their UUID list | `application/json` | array of string (uuid) |
 | 500 | An error occured | – | – |
 
 ##### 200 OK – array of string (uuid)
@@ -237,17 +237,17 @@ None.
 
 No body.
 
-### DELETE /devices/{id}
+### DELETE /audio-streamers/{id}
 
-`delete_simulated_device`
+`delete_simulated_streamer`
 
-**Delete all simulated devices**
+**Delete a simulated audio streamer**
 
 #### Parameters
 
 | Name | In | Type | Required | Constraints | Description |
 |---|---|---|---|---|---|
-| `id` | path | string (uuid) | yes |  | Simulated device UUID |
+| `id` | path | string (uuid) | yes |  | Simulated audio streamer UUID |
 
 #### Request body
 
@@ -273,11 +273,11 @@ No body.
 
 No body.
 
-### GET /devices/{id}/config
+### GET /audio-streamers/{id}/config
 
-`get_device_audio_config`
+`get_streamer_audio_config`
 
-**Retrieve device audio config**
+**Retrieve audio streamer audio config**
 
 #### Parameters
 
@@ -293,7 +293,7 @@ None.
 
 | Status | Description | Content-Type | Schema |
 |---|---|---|---|
-| 200 | Successfully created a device audio config | – | – |
+| 200 | Successfully retrieved audio streamer audio config | – | – |
 | 500 | An error occured | – | – |
 
 ##### 200 OK
@@ -304,19 +304,19 @@ No body.
 
 No body.
 
-### GET /devices/{id}/logs
+### GET /audio-streamers/{id}/logs
 
 `stream_service_logs_sse`
 
 **Stream service logs over SSE**
 
-Streams Docker service logs for the simulated device as Server-Sent Events
+Streams Docker service logs for the simulated audio streamer as Server-Sent Events
 
 #### Parameters
 
 | Name | In | Type | Required | Constraints | Description |
 |---|---|---|---|---|---|
-| `id` | path | string (uuid) | yes |  | Simulated device UUID |
+| `id` | path | string (uuid) | yes |  | Simulated audio streamer UUID |
 
 #### Request body
 
@@ -406,7 +406,7 @@ Audio file to upload
 |---|---|---|---|
 | 201 | Audio file uploaded (created/replaced) successfully | `application/json` | `MsgResponse` |
 | 400 | Invalid or missing audio file | `application/json` | `ErrResponse` |
-| 409 | Cannot modify this file because one or more active devices are currently using it | `application/json` | `AudioConflictResponse` |
+| 409 | Cannot modify this file because one or more active audio streamers are currently using it | `application/json` | `AudioConflictResponse` |
 | 500 | Internal server error occured | – | – |
 
 ##### 201 Created – `MsgResponse`
@@ -425,8 +425,8 @@ Audio file to upload
 
 | Field | Type | Optional | Constraints | Description |
 |---|---|---|---|---|
-| `device_ids` | array of string (uuid) | no |  |  |
 | `msg` | string | no |  |  |
+| `streamer_ids` | array of string (uuid) | no |  |  |
 
 ##### 500 Internal Server Error
 

@@ -13,9 +13,9 @@ deploy:
 provision:
 	./menu.sh provision
 
-device-logs:
-	./menu.sh device-logs
+streamer-logs:
+	./menu.sh streamer-logs
 
 
-stress-test-devs:
-	./menu.sh stress-test-devs
+stress-test-streamers:
+	./menu.sh stress-test-streamers

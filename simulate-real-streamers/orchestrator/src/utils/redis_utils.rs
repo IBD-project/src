@@ -9,7 +9,7 @@ use crate::{ChannelCount, SampleRate, SampleRateType, NumChannelsType};
 use utoipa::{ToSchema};
 
 const EXPIRATION_SECONDS: u64 = 300;
-const AUDIO_CONFIGS_KEY: &str = "audio-configs:devices";
+const AUDIO_CONFIGS_KEY: &str = "audio-configs:streamers";
 
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSchema)]
@@ -66,16 +66,16 @@ pub async fn connect_redis(url: &str) -> RedisConnection {
 impl fmt::Display for CreateConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::AlreadyExists => write!(f, "Device audio config already exists"),
+            Self::AlreadyExists => write!(f, "Audio streamer audio config already exists"),
             Self::Serialization(err) => write!(f, "Serialization error: {}", err),
             Self::Redis(err) => write!(f, "Redis error: {}", err),
         }
     }
 }
 
-pub async fn create_device_audio_config(
+pub async fn create_streamer_audio_config(
     mut redis_conn: RedisConnection,
-    device_id: &Uuid,
+    streamer_id: &Uuid,
     config: &AudioConfig,
 ) -> Result<(), CreateConfigError> {
 
@@ -83,7 +83,7 @@ pub async fn create_device_audio_config(
         .map_err(|e| CreateConfigError::Serialization(e.to_string()))?;
 
     let inserted: bool = redis_conn
-        .hset_nx(AUDIO_CONFIGS_KEY, device_id.to_string(), serialized)
+        .hset_nx(AUDIO_CONFIGS_KEY, streamer_id.to_string(), serialized)
         .await
         .map_err(|e| CreateConfigError::Redis(e.to_string()))?;
 
@@ -94,12 +94,12 @@ pub async fn create_device_audio_config(
     Ok(())
 }
 
-pub async fn get_device_audio_config(
+pub async fn get_streamer_audio_config(
     mut redis_conn: RedisConnection,
-    device_id: &Uuid,
+    streamer_id: &Uuid,
 ) -> Result<Option<AudioConfig>, String> {
     let raw_config: Option<String> = redis_conn
-        .hget(AUDIO_CONFIGS_KEY, device_id.to_string())
+        .hget(AUDIO_CONFIGS_KEY, streamer_id.to_string())
         .await
         .map_err(|e| format!("Redis HGET error: {}", e))?;
 

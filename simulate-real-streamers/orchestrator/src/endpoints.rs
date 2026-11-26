@@ -41,8 +41,8 @@ pub struct HealthCheckResponse {
 
 #[derive(Serialize, Deserialize, Clone, ToSchema, Debug)]
 #[serde(deny_unknown_fields)]
-pub struct CreateDeviceRequest {
-    device_id: Uuid,
+pub struct CreateAudioStreamerRequest {
+    streamer_id: Uuid,
     audio_config: Option<redis_utils::AudioConfig>
 }
 
@@ -52,14 +52,14 @@ pub fn app_router() -> Router<Arc<AppState>> {
         .route("/health/check/stream-relay", get(stream_relay_health_check))
         .route("/audio/options", get(get_audio_options))
         .route(
-            "/devices",
-            get(get_all_device_status)
-                .post(create_simulated_device)
-                .delete(delete_all_simulated_devices),
+            "/audio-streamers",
+            get(get_all_streamer_status)
+                .post(create_simulated_streamer)
+                .delete(delete_all_simulated_streamers),
         )
-        .route("/devices/{id}", delete(delete_simulated_device))
-        .route("/devices/{id}/config", get(get_device_audio_config))
-        .route("/devices/{id}/logs", get(stream_service_logs_sse))
+        .route("/audio-streamers/{id}", delete(delete_simulated_streamer))
+        .route("/audio-streamers/{id}/config", get(get_streamer_audio_config))
+        .route("/audio-streamers/{id}/logs", get(stream_service_logs_sse))
         .route("/audio",  get(download_audio_handler).post(upload_audio_handler))
         .route("/audio/list",  get(list_audio_entries))
 
@@ -70,18 +70,18 @@ pub fn app_router() -> Router<Arc<AppState>> {
     tags(
         (name = "Health Check", description = "Service health check"),
         (name = "Settings", description = "Application settings"),
-        (name = "Devices", description = "Simulated devices management"),
+        (name = "Audio Streamers", description = "Simulated audio streamers management"),
         (name = "Audio Storage", description = "Audio File System"),
     ),
     paths(
         health_check,
         stream_relay_health_check,
         get_audio_options,
-        create_simulated_device,
-        get_all_device_status,
-        get_device_audio_config,
-        delete_simulated_device,
-        delete_all_simulated_devices,
+        create_simulated_streamer,
+        get_all_streamer_status,
+        get_streamer_audio_config,
+        delete_simulated_streamer,
+        delete_all_simulated_streamers,
         stream_service_logs_sse,
         upload_audio_handler,
         download_audio_handler,
@@ -143,10 +143,10 @@ async fn stream_relay_health_check(State(state): State<Arc<AppState>>) -> impl I
     get,
     path = "/audio/options",
     responses(
-        (status = StatusCode::OK, body = AudioOptionsResponse, description = "Get all device status"),
+        (status = StatusCode::OK, body = AudioOptionsResponse, description = "Get supported audio options"),
     ),
     tag = "Settings",
-    summary = "Get status of all devices",
+    summary = "Get supported audio options",
 )]
 async fn get_audio_options(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -167,15 +167,15 @@ async fn get_audio_options(
 
 #[utoipa::path(
     get,
-    path = "/devices",
+    path = "/audio-streamers",
     responses(
-        (status = StatusCode::OK, body = [docker_utils::ListDevice], description = "Get all device status"),
+        (status = StatusCode::OK, body = [docker_utils::ListAudioStreamer], description = "Get all audio streamer status"),
         (status = StatusCode::INTERNAL_SERVER_ERROR, description = "An error occured"),
     ),
-    tag = "Devices",
-    summary = "Get status of all devices",
+    tag = "Audio Streamers",
+    summary = "Get status of all audio streamers",
 )]
-async fn get_all_device_status(
+async fn get_all_streamer_status(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     method: Method,
     matched_path: axum::extract::MatchedPath,
@@ -189,13 +189,13 @@ async fn get_all_device_status(
         matched_path.as_str(),
     );
 
-    match docker_utils::list_status_simulated_devices(
+    match docker_utils::list_status_simulated_streamers(
         &state.docker,
         &state.streamer_dckr_container_prefix,
     )
     .await
     {
-        Ok(devices) => (StatusCode::OK, Json(devices)).into_response(),
+        Ok(streamers) => (StatusCode::OK, Json(streamers)).into_response(),
         Err(err) => {
             log::error!("Internal error occured: {}", err);
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -207,15 +207,15 @@ async fn get_all_device_status(
 
 #[utoipa::path(
     get,
-    path = "/devices/{id}/config",
+    path = "/audio-streamers/{id}/config",
     responses(
-        (status = StatusCode::OK, description = "Successfully created a device audio config"),
+        (status = StatusCode::OK, description = "Successfully retrieved audio streamer audio config"),
         (status = StatusCode::INTERNAL_SERVER_ERROR, description = "An error occured"),
     ),
-    tag = "Devices",
-    summary = "Retrieve device audio config",
+    tag = "Audio Streamers",
+    summary = "Retrieve audio streamer audio config",
 )]
-async fn get_device_audio_config(
+async fn get_streamer_audio_config(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     method: Method,
     matched_path: axum::extract::MatchedPath,
@@ -230,7 +230,7 @@ async fn get_device_audio_config(
         matched_path.as_str(),
     );
 
-    match redis_utils::get_device_audio_config(
+    match redis_utils::get_streamer_audio_config(
         state.redis_conn.clone(),
         &id
     ).await
@@ -248,22 +248,22 @@ async fn get_device_audio_config(
 
 #[utoipa::path(
     post,
-    path = "/devices",
+    path = "/audio-streamers",
     responses(
-        (status = StatusCode::CREATED, body = MsgResponse, description = "Successfully created a simulated device"),
-        (status = StatusCode::NOT_FOUND, body = ErrResponse, description = "No in-memory audio config was created for this device"),
+        (status = StatusCode::CREATED, body = MsgResponse, description = "Successfully created a simulated audio streamer"),
+        (status = StatusCode::NOT_FOUND, body = ErrResponse, description = "No in-memory audio config was created for this audio streamer"),
         (status = StatusCode::INTERNAL_SERVER_ERROR, description = "An error occured"),
     ),
-    tag = "Devices",
-    summary = "Create a simulated device",
+    tag = "Audio Streamers",
+    summary = "Create a simulated audio streamer",
 )]
-async fn create_simulated_device(
+async fn create_simulated_streamer(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     method: Method,
     matched_path: axum::extract::MatchedPath,
 
     State(state): State<Arc<AppState>>,
-    Json(payload): Json<CreateDeviceRequest>,
+    Json(payload): Json<CreateAudioStreamerRequest>,
 ) -> impl IntoResponse {
     log::info!(
         "Request from {}: {} {} | payload: {:?}",
@@ -275,26 +275,26 @@ async fn create_simulated_device(
 
 
     if let Some(audio_config) = payload.audio_config {
-        match redis_utils::create_device_audio_config(
+        match redis_utils::create_streamer_audio_config(
             state.redis_conn.clone(),
-            &payload.device_id,
+            &payload.streamer_id,
             &audio_config,
         ).await {
             Ok(()) => {
-                log::info!("Audio config successfully created for device: {}", payload.device_id);
+                log::info!("Audio config successfully created for audio streamer: {}", payload.streamer_id);
             },
             Err(redis_utils::CreateConfigError::AlreadyExists) => {
-                log::error!("Conflict: Audio config already exists for device: {}", payload.device_id);
+                log::error!("Conflict: Audio config already exists for audio streamer: {}", payload.streamer_id);
                 return (
                     StatusCode::BAD_REQUEST,
-                    Json(ErrResponse::from("Audio config for targeted device was already provisioned and cannot be overwritten"))
+                    Json(ErrResponse::from("Audio config for targeted audio streamer was already provisioned and cannot be overwritten"))
                 ).into_response(); 
             },
             Err(redis_utils::CreateConfigError::Serialization(e)) => {
                 log::error!("Payload serialization failed: {}", e);
                 return (
                     StatusCode::BAD_REQUEST,
-                    Json(ErrResponse::from("Failed to serialize device audio config JSON"))
+                    Json(ErrResponse::from("Failed to serialize audio streamer audio config JSON"))
                 ).into_response(); 
             },
             Err(redis_utils::CreateConfigError::Redis(e)) => {
@@ -306,20 +306,20 @@ async fn create_simulated_device(
 
 
 
-    let audio_config = match redis_utils::get_device_audio_config(
+    let audio_config = match redis_utils::get_streamer_audio_config(
         state.redis_conn.clone(),
-        &payload.device_id
+        &payload.streamer_id
     ).await
     {
         Ok(Some(config)) => config,
         Ok(None) => {
             return (
                 StatusCode::NOT_FOUND,
-                Json(ErrResponse::from("No in-memory audio config was created for this device"))
+                Json(ErrResponse::from("No in-memory audio config was created for this audio streamer"))
             ).into_response();
         },
         Err(err) => {
-            log::error!("Failed to retrieve in-memory audio device config due to: {}", err);
+            log::error!("Failed to retrieve in-memory audio streamer config due to: {}", err);
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
@@ -329,7 +329,7 @@ async fn create_simulated_device(
         &state.streamer_dckr_img_name,
         &state.streamer_dckr_container_prefix,
         
-        payload.device_id,
+        payload.streamer_id,
         audio_config.sample_rate as u32,
         audio_config.num_channels as u8,
         audio_config.chunk_seconds,
@@ -357,19 +357,19 @@ async fn create_simulated_device(
 
 #[utoipa::path(
     delete,
-    path = "/devices/{id}",
+    path = "/audio-streamers/{id}",
     params(
-        ("id" = Uuid, Path, description = "Simulated device UUID")
+        ("id" = Uuid, Path, description = "Simulated audio streamer UUID")
     ),
     responses(
         (status = StatusCode::OK, description = "Successfully deleted target service"),
         (status = StatusCode::NOT_FOUND, description = "Target service not found"),
         (status = StatusCode::INTERNAL_SERVER_ERROR, description = "An error occured"),
     ),
-    tag = "Devices",
-    summary = "Delete all simulated devices",
+    tag = "Audio Streamers",
+    summary = "Delete a simulated audio streamer",
 )]
-async fn delete_simulated_device(
+async fn delete_simulated_streamer(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     method: Method,
     matched_path: axum::extract::MatchedPath,
@@ -411,18 +411,18 @@ async fn delete_simulated_device(
 
 #[utoipa::path(
     delete,
-    path = "/devices",
+    path = "/audio-streamers",
     responses(
         (
             status = StatusCode::OK, body = [Uuid],
-            description = "Successfully deleted all services (that simulate device) and return their UUID list"
+            description = "Successfully deleted all services (that simulate audio streamers) and return their UUID list"
         ),
         (status = StatusCode::INTERNAL_SERVER_ERROR, description = "An error occured"),
     ),
-    tag = "Devices",
-    summary = "Delete all simulated devices",
+    tag = "Audio Streamers",
+    summary = "Delete all simulated audio streamers",
 )]
-async fn delete_all_simulated_devices(
+async fn delete_all_simulated_streamers(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     method: Method,
     matched_path: axum::extract::MatchedPath,
@@ -437,10 +437,10 @@ async fn delete_all_simulated_devices(
     );
 
     match docker_utils::delete_all_containers(&state.docker, &state.streamer_dckr_container_prefix).await {
-        Ok(devices) => (StatusCode::OK, Json(devices)).into_response(),
+        Ok(streamers) => (StatusCode::OK, Json(streamers)).into_response(),
         Err(err) => {
             log::error!(
-                "Failed to delete all services that simulate devices due to: {}",
+                "Failed to delete all services that simulate audio streamers due to: {}",
                 err
             );
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -450,17 +450,17 @@ async fn delete_all_simulated_devices(
 
 #[utoipa::path(
     get,
-    path = "/devices/{id}/logs",
+    path = "/audio-streamers/{id}/logs",
     params(
-        ("id" = Uuid, Path, description = "Simulated device UUID")
+        ("id" = Uuid, Path, description = "Simulated audio streamer UUID")
     ),
     responses(
         (status = StatusCode::OK, description = "Server-sent events stream of service logs", content_type = "text/event-stream"),
         (status = StatusCode::INTERNAL_SERVER_ERROR, description = "An error occurred"),
     ),
-    tag = "Devices",
+    tag = "Audio Streamers",
     summary = "Stream service logs over SSE",
-    description = "Streams Docker service logs for the simulated device as Server-Sent Events",
+    description = "Streams Docker service logs for the simulated audio streamer as Server-Sent Events",
 )]
 pub async fn stream_service_logs_sse(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -468,7 +468,7 @@ pub async fn stream_service_logs_sse(
     matched_path: axum::extract::MatchedPath,
 
     State(state): State<Arc<AppState>>,
-    Path(device_id): Path<Uuid>,
+    Path(streamer_id): Path<Uuid>,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, (StatusCode, String)> {
     log::info!(
         "Request from {}: {} {}",
@@ -477,7 +477,7 @@ pub async fn stream_service_logs_sse(
         matched_path.as_str(),
     );
 
-    let container_name = format!("{}-{}", state.streamer_dckr_container_prefix, device_id);
+    let container_name = format!("{}-{}", state.streamer_dckr_container_prefix, streamer_id);
 
     let log_options = LogsOptions {
         stdout: true,
@@ -521,44 +521,44 @@ pub struct UploadAudioRequest {
 
 struct AudioConflictResponse {
     pub msg: String,
-    pub device_ids: Vec<Uuid>,
+    pub streamer_ids: Vec<Uuid>,
 }
 
-pub async fn get_running_devices_using_audio(
+pub async fn get_running_streamers_using_audio(
     state: &AppState,
     file_name: &str,
 ) -> Result<Vec<Uuid>, String> {
-    let device_ids = docker_utils::list_device_ids(
+    let streamer_ids = docker_utils::list_streamer_ids(
         &state.docker,
         &state.streamer_dckr_container_prefix,
     )
     .await?;
 
-    let mut running_devices = Vec::new();
+    let mut running_streamers = Vec::new();
 
-    for device_id in device_ids {
-        let status = docker_utils::get_device_status(
+    for streamer_id in streamer_ids {
+        let status = docker_utils::get_streamer_status(
             &state.docker,
             &state.streamer_dckr_container_prefix,
-            device_id,
+            streamer_id,
         )
         .await?;
 
         if status == Some(docker_utils::ContainerStatus::Running) {
-            if let Some(config) = redis_utils::get_device_audio_config(
+            if let Some(config) = redis_utils::get_streamer_audio_config(
                 state.redis_conn.clone(),
-                &device_id,
+                &streamer_id,
             )
             .await?
             {
                 if config.s3_audio_key == file_name {
-                    running_devices.push(device_id);
+                    running_streamers.push(streamer_id);
                 }
             }
         }
     }
 
-    Ok(running_devices)
+    Ok(running_streamers)
 }
 
 
@@ -572,7 +572,7 @@ pub async fn get_running_devices_using_audio(
     ),
     responses(
         (status = StatusCode::CREATED, body = MsgResponse, description = "Audio file uploaded (created/replaced) successfully"),
-        (status = StatusCode::CONFLICT, body = AudioConflictResponse, description = "Cannot modify this file because one or more active devices are currently using it"),
+        (status = StatusCode::CONFLICT, body = AudioConflictResponse, description = "Cannot modify this file because one or more active audio streamers are currently using it"),
         (status = StatusCode::BAD_REQUEST, body = ErrResponse, description = "Invalid or missing audio file"),
         (status = StatusCode::INTERNAL_SERVER_ERROR, description = "Internal server error occured")
     ),
@@ -601,10 +601,10 @@ pub async fn upload_audio_handler(
             .map(|s| s.to_string())
             .unwrap_or_else(|| "audio_file".to_string());
 
-        let running_device_ids: Vec<Uuid> = match get_running_devices_using_audio(&state, &file_name).await {
-            Ok(device_ids) => device_ids,
+        let running_streamer_ids: Vec<Uuid> = match get_running_streamers_using_audio(&state, &file_name).await {
+            Ok(streamer_ids) => streamer_ids,
             Err(err) => {
-                log::error!("Failed to get list of devices who are already running with the target audio file: {}", err);
+                log::error!("Failed to get list of audio streamers who are already running with the target audio file: {}", err);
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             }
         };
@@ -618,12 +618,12 @@ pub async fn upload_audio_handler(
             }
         };
 
-        if !running_device_ids.is_empty() {
+        if !running_streamer_ids.is_empty() {
             return (
                 StatusCode::CONFLICT,
                 Json(AudioConflictResponse {
-                    msg: format!("Cannot updated file {} because one or more active devices are currently using it", file_name),
-                    device_ids: running_device_ids
+                    msg: format!("Cannot update file {} because one or more active audio streamers are currently using it", file_name),
+                    streamer_ids: running_streamer_ids
                 })
             ).into_response();
         }

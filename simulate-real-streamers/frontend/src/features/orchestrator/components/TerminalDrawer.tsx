@@ -12,7 +12,7 @@ import {
   ArrowUpToLine,
   ArrowDownToLine,
 } from 'lucide-react';
-import { Device } from '../../devices/types';
+import { AudioStreamer } from '../../audio-streamers/types';
 
 interface LogEntry {
   id: string;
@@ -20,7 +20,7 @@ interface LogEntry {
 }
 
 export interface TerminalDrawerProps {
-  device: Device | null;
+  audioStreamer: AudioStreamer | null;
   isRunning: boolean;
   onClose: () => void;
 }
@@ -30,7 +30,7 @@ const DOCKER_TIMESTAMP_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z\s*
 const ANSI_STRIP_REGEX = /\x1b\[[0-9;]*[a-zA-Z]/g;
 
 export const TerminalDrawer: React.FC<TerminalDrawerProps> = ({
-  device,
+  audioStreamer,
   isRunning,
   onClose,
 }) => {
@@ -101,7 +101,7 @@ export const TerminalDrawer: React.FC<TerminalDrawerProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${device?.name || 'container'}-${device?.id.slice(0, 8) || 'logs'}-${Date.now()}.log`;
+    link.download = `${audioStreamer?.name || 'container'}-${audioStreamer?.id.slice(0, 8) || 'logs'}-${Date.now()}.log`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -126,13 +126,13 @@ export const TerminalDrawer: React.FC<TerminalDrawerProps> = ({
     setUnreadCount(0);
     setIsAutoScroll(true);
 
-    if (!device) {
+    if (!audioStreamer) {
       setConnectionStatus('disconnected');
       return;
     }
 
     setConnectionStatus('connecting');
-    const sseUrl = `/api/orchestrator/devices/${device.id}/logs`;
+    const sseUrl = `/api/orchestrator/audio-streamers/${audioStreamer.id}/logs`;
     const eventSource = new EventSource(sseUrl);
 
     eventSource.onopen = () => {
@@ -171,9 +171,9 @@ export const TerminalDrawer: React.FC<TerminalDrawerProps> = ({
     return () => {
       eventSource.close();
     };
-  }, [device?.id]);
+  }, [audioStreamer?.id]);
 
-  if (!device) return null;
+  if (!audioStreamer) return null;
 
   return (
     <div className={`terminal-drawer ${isExpanded ? 'expanded' : ''}`}>
@@ -182,7 +182,7 @@ export const TerminalDrawer: React.FC<TerminalDrawerProps> = ({
           <Terminal size={15} color="var(--brand-cyan)" />
           <span>Container Console</span>
           <span className="terminal-target-chip active">
-            {device.name} ({device.id.slice(0, 8)}) • [{isRunning ? 'RUNNING' : 'STOPPED'}]
+            {audioStreamer.name} ({audioStreamer.id.slice(0, 8)}) • [{isRunning ? 'RUNNING' : 'STOPPED'}]
           </span>
           <span
             style={{

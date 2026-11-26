@@ -5,18 +5,18 @@ import { Button } from '../../../components/ui/Button';
 import { useModals } from '../../../context/ModalContext';
 import { audioApi } from '../../audio/api';
 import { formatDuration } from '../../audio/utils';
-import { Device } from '../../devices/types';
+import { AudioStreamer } from '../../audio-streamers/types';
 import { AudioConfig } from '../types';
 
-export interface DeviceConfigReminderModalProps {
-  device: Device | null;
+export interface AudioStreamerConfigReminderModalProps {
+  audioStreamer: AudioStreamer | null;
   config: AudioConfig | null;
   isOpen: boolean;
   onClose: () => void;
 }
 
-export const DeviceConfigReminderModal: React.FC<DeviceConfigReminderModalProps> = ({
-  device,
+export const AudioStreamerConfigReminderModal: React.FC<AudioStreamerConfigReminderModalProps> = ({
+  audioStreamer,
   config,
   isOpen,
   onClose,
@@ -128,7 +128,7 @@ export const DeviceConfigReminderModal: React.FC<DeviceConfigReminderModalProps>
     }
   };
 
-  if (!device || !config) return null;
+  if (!audioStreamer || !config) return null;
 
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
 
@@ -139,15 +139,15 @@ export const DeviceConfigReminderModal: React.FC<DeviceConfigReminderModalProps>
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Volume2 size={18} color="var(--brand-cyan)" />
-          <span>Device Audio Configuration</span>
+          <span>Audio Streamer Configuration</span>
         </div>
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ padding: '10px 14px', background: 'var(--bg-card)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Target IoT Hardware</div>
-          <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{device.name}</div>
-          <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--brand-cyan)' }}>{device.id}</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Target Audio Streamer</div>
+          <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{audioStreamer.name}</div>
+          <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--brand-cyan)' }}>{audioStreamer.id}</div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>

@@ -1,12 +1,14 @@
 import React from 'react';
 import { Activity, Clock, PowerOff, ShieldAlert } from 'lucide-react';
-import { DeviceStatus } from '../types';
+import { AudioStreamerStatus } from '../types';
 
-export interface DeviceStatusBadgeProps {
-  status?: DeviceStatus | string;
+export interface AudioStreamerStatusBadgeProps {
+  status?: AudioStreamerStatus | string;
 }
 
-export const DeviceStatusBadge: React.FC<DeviceStatusBadgeProps> = ({ status = 'pending' }) => {
+export const AudioStreamerStatusBadge: React.FC<AudioStreamerStatusBadgeProps> = ({
+  status = 'pending',
+}) => {
   const norm = status.toLowerCase();
 
   switch (norm) {
@@ -41,4 +43,3 @@ export const DeviceStatusBadge: React.FC<DeviceStatusBadgeProps> = ({ status = '
       );
   }
 };
-

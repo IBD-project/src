@@ -34,8 +34,8 @@ pub enum ContainerStatus {
 pub type SwarmServiceStatus = ContainerStatus;
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToResponse, ToSchema)]
-pub struct ListDevice {
-    pub device_id: Uuid,
+pub struct ListAudioStreamer {
+    pub streamer_id: Uuid,
     pub status: String,
 }
 
@@ -102,12 +102,12 @@ pub async fn connect_docker() -> Docker {
     }
 }
 
-pub async fn get_device_status(
+pub async fn get_streamer_status(
     docker: &Docker,
     docker_container_prefix: &str,
-    device_id: Uuid,
+    streamer_id: Uuid,
 ) -> Result<Option<ContainerStatus>, String> {
-    let container_name = format!("{}-{}", docker_container_prefix, device_id);
+    let container_name = format!("{}-{}", docker_container_prefix, streamer_id);
 
     let inspect = match docker.inspect_container(&container_name, None).await {
         Ok(c) => c,
@@ -126,7 +126,7 @@ pub async fn get_device_status(
     Ok(Some(status))
 }
 
-pub async fn list_device_ids(
+pub async fn list_streamer_ids(
     docker: &Docker,
     docker_container_prefix: &str,
 ) -> Result<Vec<Uuid>, String> {
@@ -146,7 +146,7 @@ pub async fn list_device_ids(
         .await
         .map_err(|e| format!("Failed to list Docker containers: {}", e))?;
 
-    let mut device_ids = Vec::new();
+    let mut streamer_ids = Vec::new();
 
     for container in containers {
         let names = match container.names {
@@ -157,21 +157,21 @@ pub async fn list_device_ids(
         for name in names {
             let clean_name = name.strip_prefix('/').unwrap_or(&name);
             if let Some(raw_uuid) = clean_name.strip_prefix(&name_prefix) {
-                if let Ok(device_id) = Uuid::from_str(raw_uuid) {
-                    device_ids.push(device_id);
+                if let Ok(streamer_id) = Uuid::from_str(raw_uuid) {
+                    streamer_ids.push(streamer_id);
                     break;
                 }
             }
         }
     }
 
-    Ok(device_ids)
+    Ok(streamer_ids)
 }
 
-pub async fn list_status_simulated_devices(
+pub async fn list_status_simulated_streamers(
     docker: &Docker,
     docker_container_prefix: &str,
-) -> Result<Vec<ListDevice>, String> {
+) -> Result<Vec<ListAudioStreamer>, String> {
     let name_prefix = format!("{}-", docker_container_prefix);
 
     let mut filters = HashMap::new();
@@ -188,7 +188,7 @@ pub async fn list_status_simulated_devices(
         .await
         .map_err(|e| format!("Failed to list Docker containers: {}", e))?;
 
-    let mut devices = Vec::new();
+    let mut streamers = Vec::new();
 
     for container in containers {
         let names = match container.names {
@@ -199,20 +199,20 @@ pub async fn list_status_simulated_devices(
         for name in names {
             let clean_name = name.strip_prefix('/').unwrap_or(&name);
             if let Some(raw_uuid) = clean_name.strip_prefix(&name_prefix) {
-                if let Ok(device_id) = Uuid::from_str(raw_uuid) {
+                if let Ok(streamer_id) = Uuid::from_str(raw_uuid) {
                     let status = container
                         .state
                         .map(|s| format!("{:?}", s).to_uppercase())
                         .unwrap_or_else(|| "UNKNOWN".to_string());
 
-                    devices.push(ListDevice { device_id, status });
+                    streamers.push(ListAudioStreamer { streamer_id, status });
                     break;
                 }
             }
         }
     }
 
-    Ok(devices)
+    Ok(streamers)
 }
 
 pub async fn launch_container(
@@ -221,7 +221,7 @@ pub async fn launch_container(
     docker_container_prefix: &str,
 
     // container environment variables:
-    device_id: Uuid,
+    streamer_id: Uuid,
     sample_rate: u32,
     num_channels: u8,
     chunk_duration_seconds: u64,
@@ -229,10 +229,10 @@ pub async fn launch_container(
     audio_gateway_url: &str,
     s3_audio_key: &str,
 ) -> Result<String, String> {
-    let container_name = format!("{}-{}", docker_container_prefix, device_id);
+    let container_name = format!("{}-{}", docker_container_prefix, streamer_id);
 
     let env_vars = vec![
-        format!("DEVICE_ID={}", device_id),
+        format!("STREAMER_ID={}", streamer_id),
         format!("SAMPLE_RATE={}", sample_rate),
         format!("NUM_CHANNELS={}", num_channels),
         format!("CHUNK_DURATION_SECONDS={}", chunk_duration_seconds),
@@ -277,9 +277,9 @@ pub async fn launch_container(
 pub async fn delete_container(
     docker: &Docker,
     docker_container_prefix: &str,
-    device_id: Uuid,
+    streamer_id: Uuid,
 ) -> Result<(), BollardError> {
-    let container_name = format!("{}-{}", docker_container_prefix, device_id);
+    let container_name = format!("{}-{}", docker_container_prefix, streamer_id);
     let remove_options = RemoveContainerOptions {
         force: true,
         ..Default::default()
@@ -313,12 +313,12 @@ pub async fn delete_all_containers(
     docker: &Docker,
     docker_container_prefix: &str,
 ) -> Result<Vec<Uuid>, String> {
-    let device_ids: Vec<Uuid> = list_device_ids(docker, docker_container_prefix).await?;
-    log::info!("Simulated devices to delete: {:?}", device_ids);
+    let streamer_ids: Vec<Uuid> = list_streamer_ids(docker, docker_container_prefix).await?;
+    log::info!("Simulated audio streamers to delete: {:?}", streamer_ids);
     let mut deleted_uuids = Vec::new();
 
-    for device_id in device_ids {
-        let container_name = format!("{}-{}", docker_container_prefix, device_id);
+    for streamer_id in streamer_ids {
+        let container_name = format!("{}-{}", docker_container_prefix, streamer_id);
         let remove_options = RemoveContainerOptions {
             force: true,
             ..Default::default()
@@ -326,25 +326,25 @@ pub async fn delete_all_containers(
         match docker.remove_container(&container_name, Some(remove_options)).await {
             Ok(_) => {
                 log::info!("Deleted container: {}", container_name);
-                deleted_uuids.push(device_id);
+                deleted_uuids.push(streamer_id);
             }
             Err(BollardError::DockerResponseServerError {
                 status_code: 404, ..
             }) => {
                 log::info!("Container '{}' NOT FOUND", container_name);
-                deleted_uuids.push(device_id);
+                deleted_uuids.push(streamer_id);
             }
             Err(BollardError::DockerResponseServerError {
                 status_code: 409,
                 ref message,
             }) if message.contains("removal of container") && message.contains("already in progress") => {
                 log::info!("Container '{}' removal already in progress", container_name);
-                deleted_uuids.push(device_id);
+                deleted_uuids.push(streamer_id);
             }
             Err(e) => {
                 return Err(format!(
                     "Failed to delete container {} ({}): {}",
-                    container_name, device_id, e
+                    container_name, streamer_id, e
                 ));
             }
         }

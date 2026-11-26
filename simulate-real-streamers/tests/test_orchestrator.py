@@ -19,7 +19,7 @@ with open(SOURCE_AUDIO_PATH, "rb") as _source_audio:
 # unique per run, so the tests don't collide with files left on the server by earlier runs
 AUDIO_FILE_NAME = f"bell-{uuid.uuid4()}.wav"
 
-DEVICE_AUDIO_CONFIG = {
+STREAMER_AUDIO_CONFIG = {
     "chunk_seconds": 60,
     "num_channels": 2,
     "s3_audio_key": AUDIO_FILE_NAME,
@@ -27,8 +27,8 @@ DEVICE_AUDIO_CONFIG = {
 }
 
 
-def container_name(device_id):
-    return f"opus-device-{device_id}"
+def container_name(streamer_id):
+    return f"opus-streamer-{streamer_id}"
 
 
 def container_exists(docker_client, name):
@@ -63,25 +63,25 @@ def expect_json(response, expected_body):
         assert False, "Missing JSON response"
 
 
-def remove_all_device_containers(docker_client):
+def remove_all_streamer_containers(docker_client):
     for container in docker_client.containers.list(all=True, filters={"name": container_name("")}):
         if container.name.startswith(container_name("")):
             container.remove(force=True)
 
 
-def create_device(docker_client, device_id):
-    body = {"audio_config": DEVICE_AUDIO_CONFIG, "device_id": device_id}
-    logger.info(f"Send POST {BASE_URL}/devices, {body}")
+def create_audio_streamer(docker_client, streamer_id):
+    body = {"audio_config": STREAMER_AUDIO_CONFIG, "streamer_id": streamer_id}
+    logger.info(f"Send POST {BASE_URL}/audio-streamers, {body}")
     response = requests.post(
-        f"{BASE_URL}/devices",
+        f"{BASE_URL}/audio-streamers",
         json=body,
         timeout=TIMEOUT_SECONDS,
     )
     expect_status(response, 201)
-    expect_json(response, {"msg": f"container '{container_name(device_id)}' was successfully created"})
-    logger.info(f"Check docker container '{container_name(device_id)}' exists")
-    assert container_exists(docker_client, container_name(device_id)), (
-        f"POST /devices: docker container '{container_name(device_id)}' was not created"
+    expect_json(response, {"msg": f"container '{container_name(streamer_id)}' was successfully created"})
+    logger.info(f"Check docker container '{container_name(streamer_id)}' exists")
+    assert container_exists(docker_client, container_name(streamer_id)), (
+        f"POST /audio-streamers: docker container '{container_name(streamer_id)}' was not created"
     )
 
 
@@ -93,14 +93,14 @@ def docker_client():
 
 
 @pytest.fixture
-def created_device_ids():
-    # tests append device IDs before creating them and remove them once deleted,
+def created_streamer_ids():
+    # tests append streamer IDs before creating them and remove them once deleted,
     # so anything left here is cleaned up even if the test failed midway
-    device_ids = []
-    yield device_ids
-    for device_id in device_ids:
+    streamer_ids = []
+    yield streamer_ids
+    for streamer_id in streamer_ids:
         try:
-            requests.delete(f"{BASE_URL}/devices/{device_id}", timeout=TIMEOUT_SECONDS)
+            requests.delete(f"{BASE_URL}/audio-streamers/{streamer_id}", timeout=TIMEOUT_SECONDS)
         except requests.RequestException:
             pass
 
@@ -115,7 +115,7 @@ def api_is_up():
 
 
 
-def test_device_audio_options():
+def test_streamer_audio_options():
     try:
         response = requests.get(f"{BASE_URL}/audio/options", timeout=TIMEOUT_SECONDS)
         expect_status(response, 200)
@@ -171,26 +171,26 @@ def test_upload_audio():
 
 
 @pytest.mark.dependency(depends=["test_upload_audio"])
-def test_simulated_device_lifecycle(docker_client, created_device_ids):
+def test_simulated_streamer_lifecycle(docker_client, created_streamer_ids):
     try:
-        device_id = str(uuid.uuid4())
+        streamer_id = str(uuid.uuid4())
 
-        # STEP 1: create device
-        created_device_ids.append(device_id)
-        create_device(docker_client, device_id)
+        # STEP 1: create audio streamer
+        created_streamer_ids.append(streamer_id)
+        create_audio_streamer(docker_client, streamer_id)
 
-        # STEP 2: get device audio config
-        response = requests.get(f"{BASE_URL}/devices/{device_id}/config", timeout=TIMEOUT_SECONDS)
+        # STEP 2: get audio streamer audio config
+        response = requests.get(f"{BASE_URL}/audio-streamers/{streamer_id}/config", timeout=TIMEOUT_SECONDS)
         expect_status(response, 200)
-        expect_json(response, DEVICE_AUDIO_CONFIG)
+        expect_json(response, STREAMER_AUDIO_CONFIG)
 
-        # STEP 3: stop device
-        response = requests.delete(f"{BASE_URL}/devices/{device_id}", timeout=TIMEOUT_SECONDS)
+        # STEP 3: stop audio streamer
+        response = requests.delete(f"{BASE_URL}/audio-streamers/{streamer_id}", timeout=TIMEOUT_SECONDS)
         expect_status(response, 200)
-        created_device_ids.remove(device_id)
-        logger.info(f"Check docker container '{container_name(device_id)}' no longer exists")
-        assert not container_exists(docker_client, container_name(device_id)), (
-            f"DELETE /devices/{device_id}: docker container '{container_name(device_id)}' still exists"
+        created_streamer_ids.remove(streamer_id)
+        logger.info(f"Check docker container '{container_name(streamer_id)}' no longer exists")
+        assert not container_exists(docker_client, container_name(streamer_id)), (
+            f"DELETE /audio-streamers/{streamer_id}: docker container '{container_name(streamer_id)}' still exists"
         )
     except Exception as err:
         logger.info(f"[ERROR] {err}")
@@ -198,32 +198,32 @@ def test_simulated_device_lifecycle(docker_client, created_device_ids):
 
 
 
-@pytest.mark.dependency(depends=["test_simulated_device_lifecycle"])
-def test_stop_all_devices(docker_client, created_device_ids):
+@pytest.mark.dependency(depends=["test_simulated_streamer_lifecycle"])
+def test_stop_all_streamers(docker_client, created_streamer_ids):
     try:
-        # PRECONDITION 1: no device containers exist
-        remove_all_device_containers(docker_client)
+        # PRECONDITION 1: no audio streamer containers exist
+        remove_all_streamer_containers(docker_client)
 
-        # PRECONDITION 2: create 5 devices
-        device_ids = [str(uuid.uuid4()) for _ in range(5)]
-        for device_id in device_ids:
-            created_device_ids.append(device_id)
-            create_device(docker_client, device_id)
+        # PRECONDITION 2: create 5 audio streamers
+        streamer_ids = [str(uuid.uuid4()) for _ in range(5)]
+        for streamer_id in streamer_ids:
+            created_streamer_ids.append(streamer_id)
+            create_audio_streamer(docker_client, streamer_id)
 
-        # STEP 1: stop all devices
-        response = requests.delete(f"{BASE_URL}/devices", timeout=TIMEOUT_SECONDS)
+        # STEP 1: stop all audio streamers
+        response = requests.delete(f"{BASE_URL}/audio-streamers", timeout=TIMEOUT_SECONDS)
         expect_status(response, 200)
-        created_device_ids.clear()
-        logger.info(f"Check DELETE /devices responds with the IDs of the {len(device_ids)} created devices (order ignored)")
-        assert sorted(response.json()) == sorted(device_ids), (
-            f"DELETE /devices: unexpected list of stopped devices\n"
-            f"expected: {sorted(device_ids)}\n"
+        created_streamer_ids.clear()
+        logger.info(f"Check DELETE /audio-streamers responds with the IDs of the {len(streamer_ids)} created audio streamers (order ignored)")
+        assert sorted(response.json()) == sorted(streamer_ids), (
+            f"DELETE /audio-streamers: unexpected list of stopped audio streamers\n"
+            f"expected: {sorted(streamer_ids)}\n"
             f"actual:   {sorted(response.json())}"
         )
-        for device_id in device_ids:
-            logger.info(f"Check docker container '{container_name(device_id)}' no longer exists")
-            assert not container_exists(docker_client, container_name(device_id)), (
-                f"DELETE /devices: docker container '{container_name(device_id)}' still exists"
+        for streamer_id in streamer_ids:
+            logger.info(f"Check docker container '{container_name(streamer_id)}' no longer exists")
+            assert not container_exists(docker_client, container_name(streamer_id)), (
+                f"DELETE /audio-streamers: docker container '{container_name(streamer_id)}' still exists"
             )
     except Exception as err:
         logger.info(f"[ERROR] {err}")
@@ -237,34 +237,34 @@ def upload_audio():
         logger.info(f"[ERROR] {err}")
         raise err
 
-@pytest.mark.dependency(depends=["test_stop_all_devices"])
-def test_conflict_replace_audio_file(docker_client, created_device_ids):
+@pytest.mark.dependency(depends=["test_stop_all_streamers"])
+def test_conflict_replace_audio_file(docker_client, created_streamer_ids):
     try:
-        # PRECONDITION 1: create 5 devices with the same DEVICE_AUDIO_CONFIG
-        device_ids = [str(uuid.uuid4()) for _ in range(5)]
-        for device_id in device_ids:
-            created_device_ids.append(device_id)
-            create_device(docker_client, device_id)
+        # PRECONDITION 1: create 5 audio streamers with the same STREAMER_AUDIO_CONFIG
+        streamer_ids = [str(uuid.uuid4()) for _ in range(5)]
+        for streamer_id in streamer_ids:
+            created_streamer_ids.append(streamer_id)
+            create_audio_streamer(docker_client, streamer_id)
 
-        # STEP 1: replacing the audio file used by running devices is rejected
+        # STEP 1: replacing the audio file used by running audio streamers is rejected
         response = upload_audio()
         expect_status(response, 409)
         body = response.json()
         logger.info("Check POST /audio conflict message")
-        assert body.get("msg") == f"Cannot updated file {AUDIO_FILE_NAME} because one or more active devices are currently using it", (
+        assert body.get("msg") == f"Cannot update file {AUDIO_FILE_NAME} because one or more active audio streamers are currently using it", (
             f"POST /audio: unexpected msg: {body.get('msg')}"
         )
-        logger.info("Verify that every running device using the config was identified")
-        assert sorted(body.get("device_ids", [])) == sorted(device_ids), (
-            f"POST /audio: unexpected device_ids\n"
-            f"expected: {sorted(device_ids)}\n"
-            f"actual:   {sorted(body.get('device_ids', []))}"
+        logger.info("Verify that every running audio streamer using the config was identified")
+        assert sorted(body.get("streamer_ids", [])) == sorted(streamer_ids), (
+            f"POST /audio: unexpected streamer_ids\n"
+            f"expected: {sorted(streamer_ids)}\n"
+            f"actual:   {sorted(body.get('streamer_ids', []))}"
         )
 
-        # POSTCONDITION: stop all devices
-        response = requests.delete(f"{BASE_URL}/devices", timeout=TIMEOUT_SECONDS)
+        # POSTCONDITION: stop all audio streamers
+        response = requests.delete(f"{BASE_URL}/audio-streamers", timeout=TIMEOUT_SECONDS)
         expect_status(response, 200)
-        created_device_ids.clear()
+        created_streamer_ids.clear()
     except Exception as err:
         logger.info(f"[ERROR] {err}")
         raise err
@@ -272,11 +272,11 @@ def test_conflict_replace_audio_file(docker_client, created_device_ids):
 @pytest.mark.dependency(depends=["test_conflict_replace_audio_file"])
 def test_successful_replace_audio_file():
     try:
-        # PRECONDITION 1: no devices are running
-        response = requests.delete(f"{BASE_URL}/devices", timeout=TIMEOUT_SECONDS)
+        # PRECONDITION 1: no audio streamers are running
+        response = requests.delete(f"{BASE_URL}/audio-streamers", timeout=TIMEOUT_SECONDS)
         expect_status(response, 200)
 
-        # STEP 1: replacing the file succeeds now that no device uses it
+        # STEP 1: replacing the file succeeds now that no audio streamer uses it
         response = upload_audio()
         expect_status(response, 201)
         expect_json(response, {"msg": f"File {AUDIO_FILE_NAME} replaced successfully"})

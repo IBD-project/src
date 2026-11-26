@@ -1,55 +1,42 @@
-import React, { useState, useMemo } from 'react';
-import { useUsers } from '../users/useUsers';
-import { useDevices } from '../devices/useDevices';
+import React, { useState } from 'react';
+import { useAudioStreamers } from '../audio-streamers/useAudioStreamers';
 import { useOrchestrator } from '../orchestrator/useOrchestrator';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { MetricsGrid } from './components/MetricsGrid';
-import { UserList } from '../users/components/UserList';
-import { DeviceTable } from '../devices/components/DeviceTable';
-import { CreateUserModal } from '../users/components/CreateUserModal';
-import { CreateDeviceModal } from '../devices/components/CreateDeviceModal';
+import { AudioStreamerTable } from '../audio-streamers/components/AudioStreamerTable';
+import { CreateAudioStreamerModal } from '../audio-streamers/components/CreateAudioStreamerModal';
 import { TerminalDrawer } from '../orchestrator/components/TerminalDrawer';
-import { Device } from '../devices/types';
+import { AudioStreamer } from '../audio-streamers/types';
 import { AudioStorageView } from '../audio/components/AudioStorageView';
 
 export const DashboardPage: React.FC = () => {
-  // Navigation / Filter State
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [activeNavTab, setActiveNavTab] = useState<'devices' | 'users' | 'audio'>('devices');
+  // Navigation State
+  const [activeNavTab, setActiveNavTab] = useState<'streamers' | 'audio'>('streamers');
   const [audioFilesCount, setAudioFilesCount] = useState<number | undefined>(undefined);
 
   // Modal Open States
-  const [isCreateUserOpen, setIsCreateUserOpen] = useState(false);
-  const [isCreateDeviceOpen, setIsCreateDeviceOpen] = useState(false);
+  const [isCreateStreamerOpen, setIsCreateStreamerOpen] = useState(false);
 
-  // Active Device for Terminal Drawer SSE Logs
-  const [logDevice, setLogDevice] = useState<Device | null>(null);
+  // Active Audio Streamer for Terminal Drawer SSE Logs
+  const [logStreamer, setLogStreamer] = useState<AudioStreamer | null>(null);
 
   // Domain Hooks
   const {
-    users,
-    isLoading: isUsersLoading,
-    isSubmitting: isUserSubmitting,
-    createUser,
-    fetchUsers,
-  } = useUsers();
-
-  const {
-    devices,
-    filteredDevices,
-    isLoading: isDevicesLoading,
-    isSubmitting: isDeviceSubmitting,
+    audioStreamers,
+    filteredAudioStreamers,
+    isLoading: isStreamersLoading,
+    isSubmitting: isStreamerSubmitting,
     searchQuery,
     setSearchQuery,
     statusFilter,
     setStatusFilter,
-    createDevice,
-    fetchDevices,
-  } = useDevices(selectedUserId);
+    createAudioStreamer,
+    fetchAudioStreamers,
+  } = useAudioStreamers();
 
   const {
-    runningDeviceIds,
+    runningStreamerIds,
     settings,
     isLoading: isOrchestratorLoading,
     isActionLoading,
@@ -60,47 +47,20 @@ export const DashboardPage: React.FC = () => {
     refreshRunning,
   } = useOrchestrator();
 
-  // Metrics correlations
-  const deviceCountsByUser = useMemo(() => {
-    const counts: Record<string, number> = {};
-    devices.forEach((d) => {
-      if (d.owner_id) {
-        counts[d.owner_id] = (counts[d.owner_id] || 0) + 1;
-      }
-    });
-    return counts;
-  }, [devices]);
-
-  const activeStreamersByUser = useMemo(() => {
-    const counts: Record<string, number> = {};
-    devices.forEach((d) => {
-      if (d.owner_id && runningDeviceIds.has(d.id)) {
-        counts[d.owner_id] = (counts[d.owner_id] || 0) + 1;
-      }
-    });
-    return counts;
-  }, [devices, runningDeviceIds]);
-
-  const selectedUser = useMemo(() => {
-    return users.find((u) => u.id === selectedUserId) || null;
-  }, [users, selectedUserId]);
-
   const handleGlobalRefresh = () => {
-    fetchUsers();
-    fetchDevices();
+    fetchAudioStreamers();
     refreshRunning();
   };
 
-  const handleSelectLogsDevice = (device: Device) => {
-    setLogDevice((prev) => (prev?.id === device.id ? prev : device));
+  const handleSelectLogsStreamer = (audioStreamer: AudioStreamer) => {
+    setLogStreamer((prev) => (prev?.id === audioStreamer.id ? prev : audioStreamer));
   };
 
   return (
     <div className="admin-shell">
       <Sidebar
-        runningCount={runningDeviceIds.size}
-        totalUsers={users.length}
-        totalDevices={devices.length}
+        runningCount={runningStreamerIds.size}
+        totalStreamers={audioStreamers.length}
         activeTab={activeNavTab}
         onTabChange={setActiveNavTab}
         audioCount={audioFilesCount}
@@ -108,12 +68,11 @@ export const DashboardPage: React.FC = () => {
 
       <main className="admin-main">
         <Header
-          runningCount={runningDeviceIds.size}
+          runningCount={runningStreamerIds.size}
           onStopAll={stopAllStreamers}
           onRefresh={handleGlobalRefresh}
-          onOpenCreateUser={() => setIsCreateUserOpen(true)}
-          onOpenRegisterDevice={() => setIsCreateDeviceOpen(true)}
-          isLoading={isUsersLoading || isDevicesLoading || isOrchestratorLoading}
+          onOpenRegisterStreamer={() => setIsCreateStreamerOpen(true)}
+          isLoading={isStreamersLoading || isOrchestratorLoading}
           isActionLoading={isActionLoading}
         />
 
@@ -123,44 +82,26 @@ export const DashboardPage: React.FC = () => {
           ) : (
             <>
               <MetricsGrid
-                totalUsers={users.length}
-                totalDevices={devices.length}
-                runningContainers={runningDeviceIds.size}
+                totalStreamers={audioStreamers.length}
+                runningContainers={runningStreamerIds.size}
                 isOrchestratorOnline={isHealthy}
               />
 
-              <div className="split-workspace">
-                {/* Left: Users Directory */}
-                <UserList
-                  users={users}
-                  selectedUserId={selectedUserId}
-                  onSelectUser={setSelectedUserId}
-                  onOpenCreateModal={() => setIsCreateUserOpen(true)}
-                  isLoading={isUsersLoading}
-                  deviceCountsByUser={deviceCountsByUser}
-                  activeStreamersByUser={activeStreamersByUser}
-                />
-
-                {/* Right: Device Control Matrix */}
-                <DeviceTable
-                  devices={filteredDevices}
-                  users={users}
-                  selectedUser={selectedUser}
-                  onClearUserFilter={() => setSelectedUserId(null)}
-                  runningDeviceIds={runningDeviceIds}
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
-                  statusFilter={statusFilter}
-                  onStatusFilterChange={setStatusFilter}
-                  onStartStreamer={startStreamer}
-                  onStopStreamer={stopStreamer}
-                  onSelectLogsDevice={handleSelectLogsDevice}
-                  activeLogDeviceId={logDevice?.id}
-                  isLoading={isDevicesLoading}
-                  isActionLoading={isActionLoading}
-                  orchestratorSettings={settings}
-                />
-              </div>
+              <AudioStreamerTable
+                audioStreamers={filteredAudioStreamers}
+                runningStreamerIds={runningStreamerIds}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                statusFilter={statusFilter}
+                onStatusFilterChange={setStatusFilter}
+                onStartStreamer={startStreamer}
+                onStopStreamer={stopStreamer}
+                onSelectLogsStreamer={handleSelectLogsStreamer}
+                activeLogStreamerId={logStreamer?.id}
+                isLoading={isStreamersLoading}
+                isActionLoading={isActionLoading}
+                orchestratorSettings={settings}
+              />
             </>
           )}
         </div>
@@ -168,26 +109,17 @@ export const DashboardPage: React.FC = () => {
 
       {/* Slide-out Container Log Terminal Drawer */}
       <TerminalDrawer
-        device={logDevice}
-        isRunning={logDevice ? runningDeviceIds.has(logDevice.id) : false}
-        onClose={() => setLogDevice(null)}
+        audioStreamer={logStreamer}
+        isRunning={logStreamer ? runningStreamerIds.has(logStreamer.id) : false}
+        onClose={() => setLogStreamer(null)}
       />
 
       {/* Domain Modals */}
-      <CreateUserModal
-        isOpen={isCreateUserOpen}
-        onClose={() => setIsCreateUserOpen(false)}
-        onSubmit={createUser}
-        isSubmitting={isUserSubmitting}
-      />
-
-      <CreateDeviceModal
-        isOpen={isCreateDeviceOpen}
-        onClose={() => setIsCreateDeviceOpen(false)}
-        onSubmit={createDevice}
-        users={users}
-        defaultOwnerId={selectedUserId}
-        isSubmitting={isDeviceSubmitting}
+      <CreateAudioStreamerModal
+        isOpen={isCreateStreamerOpen}
+        onClose={() => setIsCreateStreamerOpen(false)}
+        onSubmit={createAudioStreamer}
+        isSubmitting={isStreamerSubmitting}
       />
     </div>
   );

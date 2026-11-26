@@ -7,7 +7,7 @@ use uuid::Uuid;
 pub mod audio_provision;
 pub mod stream;
 
-const ENV_DEVICE_ID: &str = "DEVICE_ID";
+const ENV_STREAMER_ID: &str = "STREAMER_ID";
 const ENV_SAMPLE_RATE: &str = "SAMPLE_RATE";
 const ENV_NUM_CHANNELS: &str = "NUM_CHANNELS";
 const ENV_CHUNK_DURATION_SECONDS: &str = "CHUNK_DURATION_SECONDS";
@@ -27,7 +27,7 @@ pub const OPUS_FRAME_MS: f32 = 20.0;
 
 #[derive(Debug)]
 pub struct Config {
-    pub device_id: Uuid,
+    pub streamer_id: Uuid,
     pub sample_rate: u32,
     pub num_channels: u16,
     pub chunk_duration_seconds: u64,
@@ -43,8 +43,8 @@ pub fn get_env_var(key: &str) -> String {
 }
 
 pub fn load_config_from_env() -> Config {
-    let device_id = Uuid::from_str(&get_env_var(ENV_DEVICE_ID))
-        .unwrap_or_else(|_| panic!("Device ID '{}' does NOT have UUID format", ENV_DEVICE_ID));
+    let streamer_id = Uuid::from_str(&get_env_var(ENV_STREAMER_ID))
+        .unwrap_or_else(|_| panic!("Streamer ID '{}' does NOT have UUID format", ENV_STREAMER_ID));
 
     let sample_rate: u32 = get_env_var(ENV_SAMPLE_RATE)
         .parse()
@@ -61,7 +61,7 @@ pub fn load_config_from_env() -> Config {
     let s3_audio_key = get_env_var(ENV_S3_AUDIO_KEY);
 
     Config {
-        device_id,
+        streamer_id,
         sample_rate,
         num_channels,
         chunk_duration_seconds,
@@ -91,7 +91,7 @@ async fn main() {
 
     let config = load_config_from_env();
     log::info!("Audio config: {:?}", &config);
-    let device_id_bytes: [u8; 16] = *config.device_id.as_bytes();
+    let streamer_id_bytes: [u8; 16] = *config.streamer_id.as_bytes();
 
 
     log::info!("Send GET {}?file_name={}",
@@ -142,8 +142,8 @@ async fn main() {
 
     let audio_streamer_worker = tokio::spawn(async move {
         stream::websocket_connection_handler(
-            device_id_bytes,
-            config.device_id,
+            streamer_id_bytes,
+            config.streamer_id,
             config.audio_gateway_url,
             pcm_buffer,
             config.sample_rate,
