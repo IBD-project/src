@@ -17,6 +17,7 @@
     - [Create audio config](#create-audio-config)
     - [Redis audio config](#redis-audio-config)
     - [Circular buffer](#circular-buffer)
+  - [Bootstrap data](#bootstrap-data)
 
 ## Overview
 
@@ -250,3 +251,27 @@ flowchart TD
     T3 --> T4
     T4 --> T5
 ```
+
+## Bootstrap data
+
+Idempotent script that seeds a freshly started `docker-compose.yml` stack with sample data. Run it
+from this folder (where `church-bells.wav` lives) after `docker compose up`.
+
+1. ingests `church-bells.wav` with `POST /audio` (upload creates or replaces the file)
+2. registers an audio config + launches a streamer with `POST /audio-streamers`
+   (`chunk_seconds = 1`, `num_channels = 1`, `sample_rate = 48000`)
+
+```bash
+./bootstrap.sh
+```
+
+Overridable environment variables: `ORCH_URL` (default `http://localhost:8000`), `AUDIO_FILE`
+(default `church-bells.wav`), `STREAMER_ID` (fixed default UUID, so re-runs target the same
+streamer). Source: [bootstrap.sh](bootstrap.sh).
+
+Caveats (not verified against a running stack):
+
+- the spec has no `POST /audio-config`: the config is part of the `POST /audio-streamers` body
+- re-running `POST /audio-streamers` with an existing `streamer_id` is not documented in the OpenAPI
+  spec; the "check/kill exists" step in [Create audio config](#create-audio-config) suggests the old
+  container is replaced

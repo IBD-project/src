@@ -25,8 +25,8 @@ CREATE TABLE IF NOT EXISTS reference_sound (
 CREATE INDEX IF NOT EXISTS idx_reference_sound_dataset_category
     ON reference_sound (dataset, category);
 
-CREATE TABLE IF NOT EXISTS stream (
-    id         UUID PRIMARY KEY,
-    name       TEXT,
+CREATE TABLE IF NOT EXISTS streamer (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name       TEXT UNIQUE NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

@@ -1,10 +1,25 @@
 use std::{net::SocketAddr, sync::Arc};
 
-use axum::{Router, http::StatusCode, response::IntoResponse, routing::get};
+use axum::{Router, http::StatusCode, response::IntoResponse, routing::{get, post}};
+use serde::Serialize;
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
 use tracing::info;
-use utoipa::OpenApi;
+use utoipa::{OpenApi, ToResponse, ToSchema};
 use utoipa_swagger_ui::{Config, SwaggerUi};
+
+pub mod dto;
+pub mod endpoints;
+pub mod models;
+pub mod utils;
+
+use utils::db_utils::PageSize;
+
+use endpoints::streamers::{
+    create::{__path_create_streamer, create_streamer},
+    delete::{__path_delete_streamer, delete_streamer},
+    read::{__path_get_streamer, __path_list_streamers, get_streamer, list_streamers},
+    update::{__path_update_streamer, update_streamer},
+};
 
 const DEFAULT_LISTEN_ADDR: &str = "0.0.0.0:8080";
 const INIT_MIGRATION_SQL: &str = include_str!("../migrations/001_init.sql");
@@ -13,9 +28,30 @@ const ENV_LISTEN_ADDR: &str = "LISTEN_ADDR";
 const ENV_DATABASE_URL: &str = "DATABASE_URL";
 
 #[derive(Clone)]
-struct AppState {
-    #[allow(dead_code)]
-    db: Arc<DatabaseConnection>,
+pub struct AppState {
+    pub db: Arc<DatabaseConnection>,
+}
+
+#[derive(Serialize, ToResponse, ToSchema)]
+pub struct ErrResponse {
+    pub err: String,
+}
+
+impl ErrResponse {
+    pub fn new(err: impl Into<String>) -> Self {
+        Self { err: err.into() }
+    }
+}
+
+#[derive(Serialize, ToResponse, ToSchema)]
+pub struct MsgResponse {
+    pub msg: String,
+}
+
+impl MsgResponse {
+    pub fn new(msg: impl Into<String>) -> Self {
+        Self { msg: msg.into() }
+    }
 }
 
 fn get_env_var(key: &str) -> String {
@@ -63,9 +99,18 @@ async fn main() {
 
 #[derive(OpenApi)]
 #[openapi(
-    paths(health_check),
+    paths(
+        health_check,
+        create_streamer,
+        list_streamers,
+        get_streamer,
+        update_streamer,
+        delete_streamer,
+    ),
+    components(schemas(PageSize)),
     tags(
         (name = "Health", description = "Service health endpoints"),
+        (name = "Streamers", description = "Streamer CRUD endpoints"),
     )
 )]
 struct ApiDoc;
@@ -82,6 +127,13 @@ fn build_router(state: AppState) -> Router {
                 .config(swagger_config),
         )
         .route("/health/check", get(health_check))
+        .route("/streamers", post(create_streamer).get(list_streamers))
+        .route(
+            "/streamers/{id}",
+            get(get_streamer)
+                .patch(update_streamer)
+                .delete(delete_streamer),
+        )
         .with_state(state)
 }
 

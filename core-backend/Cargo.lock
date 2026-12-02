@@ -509,7 +509,10 @@ name = "core-backend"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "log",
  "sea-orm",
+ "serde",
+ "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -2837,6 +2840,7 @@ dependencies = [
  "quote",
  "regex",
  "syn 3.0.10",
+ "uuid",
 ]
 
 [[package]]
