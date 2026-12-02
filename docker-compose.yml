@@ -147,6 +147,7 @@ services:
       RUST_LOG: core_backend=info
     networks:
       - db-net
+      - web-net
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8080/health/check || exit 1"]
       interval: 30s
@@ -212,6 +213,7 @@ services:
     networks:
       - db-net
       - s3-net
+      - web-net
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8082/health/check || exit 1"]
       interval: 30s
@@ -219,12 +221,30 @@ services:
       retries: 3
       start_period: 10s
 
-    
+  frontend:
+    image: frontend:latest
+    build: ./frontend
+    depends_on:
+      hls-server:
+        condition: service_started
+      core-backend:
+        condition: service_started
+    ports:
+      - "3000:80"
+    networks:
+      - web-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
 networks:
   kafka-net:
   db-net:
   s3-net:
+  web-net:
 
 volumes:
   db-data:

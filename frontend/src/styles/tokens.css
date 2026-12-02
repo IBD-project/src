@@ -1,0 +1,97 @@
+/*
+ * Design tokens. Values come from ui-design/styles.css.
+ * Components and canvas code (lib/canvas.ts `token()`) read these; never hardcode colours.
+ * Dark theme only for now (see DESIGN.md §03).
+ */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg: #0e1115;
+  --panel: #151a20;
+  --panel-2: #1b2129;
+  --panel-hover: #212833;
+  --overlay: #0b0e12;
+
+  /* Lines */
+  --border: #252c36;
+  --border-strong: #323b47;
+  --border-hover: #48525f;
+
+  /* Text */
+  --text: #e5e9ef;
+  --muted: #8a93a2;
+  --code: #c9d1dc;
+
+  /* Brand */
+  --accent: #3db8a8;
+  --accent-hover: #7fe0d3;
+  --accent-strong: #4fcab9;
+  --accent-fg: #062420;
+  --accent-dim: rgba(61, 184, 168, 0.38);
+  --accent-soft: rgba(61, 184, 168, 0.12);
+
+  /* Semantic */
+  --cursor: #f2c14e;
+  --live: #ef5b5b;
+  --live-fg: #ff8d8d;
+  --live-soft: rgba(239, 91, 91, 0.12);
+  --live-line: rgba(239, 91, 91, 0.45);
+  --ok: #4cc27f;
+  --ok-soft: rgba(76, 194, 127, 0.1);
+  --ok-line: rgba(76, 194, 127, 0.4);
+  --warn: #e5a83b;
+  --warn-soft: rgba(229, 168, 59, 0.1);
+  --warn-line: rgba(229, 168, 59, 0.4);
+  --danger: #ef5b5b;
+  --danger-fg: #ff9c9c;
+  --info: #8fc1ff;
+  --info-soft: rgba(106, 168, 255, 0.1);
+  --info-line: rgba(106, 168, 255, 0.4);
+
+  /* Charts */
+  --spectrum: #6aa8ff;
+  --lane: rgba(61, 184, 168, 0.55);
+  --gap: rgba(239, 91, 91, 0.7);
+  --chart-grid: rgba(255, 255, 255, 0.06);
+  --chart-baseline: rgba(255, 255, 255, 0.12);
+
+  /* Shape */
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-xs: 4px;
+  --radius-full: 999px;
+  --shadow-pop: 0 6px 18px rgba(0, 0, 0, 0.4);
+
+  /* Spacing (4 px grid) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 28px;
+  --s-8: 32px;
+
+  /* Type */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  --mono: ui-monospace, "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 14px;
+  --fs-h2: 15px;
+  --fs-lg: 18px;
+  --fs-h1: 22px;
+  --fs-kpi: 26px;
+
+  /* Sizes */
+  --control-h: 34px;
+  --control-h-sm: 28px;
+  --touch: 44px;
+  --sidebar-w: 232px;
+  --list-w: 320px;
+
+  /* Motion */
+  --t-fast: 120ms;
+  --t-base: 180ms;
+}

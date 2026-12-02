@@ -68,6 +68,11 @@ methods below. Then tell the developer the package name, the version and where y
 - If that version conflicts with the project (MSRV, feature flags, another dependency's version
   requirement), don't silently fall back to an older one. Report the conflict and ask.
 
+When compiling project, don't use `/tmp` and explicitly set:
+```sh
+export CARGO_TARGET_DIR="./target"
+```
+
 ### Python packages
 
 - The target is the version shown in the header of `https://pypi.org/project/<name>/`: the newest
