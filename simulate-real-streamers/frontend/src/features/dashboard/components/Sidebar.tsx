@@ -9,8 +9,8 @@ export interface SidebarProps {
   audioCount?: number;
 }
 
-// GET /health/check/stream-relay: status flags of the services the orchestrator monitors
-interface StreamRelayHealthResponse {
+// GET /health/check/stream-analyzer: status flags of the services the orchestrator monitors
+interface StreamAnalyzerHealthResponse {
   audio_gateway_ok: boolean;
   message: string;
 }
@@ -22,7 +22,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onTabChange,
   audioCount,
 }) => {
-  const [relayStatus, setRelayStatus] = useState<'online' | 'offline'>('online');
+  const [analyzerStatus, setAnalyzerStatus] = useState<'online' | 'offline'>('online');
   const [orchestratorStatus, setOrchestratorStatus] = useState<'online' | 'offline'>('online');
   const [audioGatewayStatus, setAudioGatewayStatus] = useState<'online' | 'offline'>('offline');
 
@@ -30,18 +30,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
     let isMounted = true;
 
     const checkHealth = async () => {
-      // 1. Stream Relay backend check
+      // 1. Stream Analyzer backend check
       try {
         const ctrl = new AbortController();
         const timeout = setTimeout(() => ctrl.abort(), 3500);
-        const res = await fetch('/api/relay/health', { signal: ctrl.signal });
+        const res = await fetch('/api/analyzer/health', { signal: ctrl.signal });
         clearTimeout(timeout);
         if (isMounted) {
-          setRelayStatus(res.ok || (res.status > 0 && res.status < 500) ? 'online' : 'offline');
+          setAnalyzerStatus(res.ok || (res.status > 0 && res.status < 500) ? 'online' : 'offline');
         }
       } catch {
         if (isMounted) {
-          setRelayStatus('offline');
+          setAnalyzerStatus('offline');
         }
       }
 
@@ -64,9 +64,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       try {
         const ctrl = new AbortController();
         const timeout = setTimeout(() => ctrl.abort(), 3500);
-        const res = await fetch('/api/orchestrator/health/check/stream-relay', { signal: ctrl.signal });
+        const res = await fetch('/api/orchestrator/health/check/stream-analyzer', { signal: ctrl.signal });
         clearTimeout(timeout);
-        const data: StreamRelayHealthResponse | null = res.ok ? await res.json().catch(() => null) : null;
+        const data: StreamAnalyzerHealthResponse | null = res.ok ? await res.json().catch(() => null) : null;
         if (isMounted) {
           setAudioGatewayStatus(data?.audio_gateway_ok ? 'online' : 'offline');
         }
@@ -137,7 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '0 4px' }}>
-          {/* Stream Relay backend */}
+          {/* Stream Analyzer backend */}
           <div
             style={{
               padding: '8px 10px',
@@ -164,7 +164,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <polyline points="8 6 2 12 8 18" />
                 </svg>
                 <span
-                  title="Stream Relay backend"
+                  title="Stream Analyzer backend"
                   style={{
                     fontWeight: 500,
                     fontSize: '11px',
@@ -174,7 +174,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     textOverflow: 'ellipsis',
                   }}
                 >
-                  Stream Relay backend
+                  Stream Analyzer backend
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
@@ -183,8 +183,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     width: '6px',
                     height: '6px',
                     borderRadius: '50%',
-                    backgroundColor: relayStatus === 'online' ? '#10B981' : '#EF4444',
-                    boxShadow: relayStatus === 'online' ? '0 0 6px rgba(16, 185, 129, 0.7)' : '0 0 6px rgba(239, 68, 68, 0.7)',
+                    backgroundColor: analyzerStatus === 'online' ? '#10B981' : '#EF4444',
+                    boxShadow: analyzerStatus === 'online' ? '0 0 6px rgba(16, 185, 129, 0.7)' : '0 0 6px rgba(239, 68, 68, 0.7)',
                     flexShrink: 0,
                   }}
                 />
@@ -192,10 +192,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   style={{
                     fontSize: '10px',
                     fontWeight: 600,
-                    color: relayStatus === 'online' ? '#10B981' : '#EF4444',
+                    color: analyzerStatus === 'online' ? '#10B981' : '#EF4444',
                   }}
                 >
-                  {relayStatus === 'online' ? 'Online' : 'Offline'}
+                  {analyzerStatus === 'online' ? 'Online' : 'Offline'}
                 </span>
               </div>
             </div>
@@ -370,7 +370,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span className="status-dot-indicator" />
           </div>
           <div className="api-status-row" style={{ color: 'var(--text-muted)', fontSize: '10px', fontFamily: 'var(--font-mono)' }}>
-            <span>Relay + Swarm</span>
+            <span>Analyzer + Swarm</span>
             <span>CRUD Mode</span>
           </div>
         </div>

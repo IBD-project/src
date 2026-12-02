@@ -386,17 +386,17 @@
         }
       }
     },
-    "/health/check/stream-relay": {
+    "/health/check/stream-analyzer": {
       "get": {
         "tags": [
           "Health Check"
         ],
         "summary": "Health Check",
         "description": "Checks status flags updated by the background monitor worker for external services",
-        "operationId": "stream_relay_health_check",
+        "operationId": "stream_analyzer_health_check",
         "responses": {
           "200": {
-            "description": "Get stream relay services health checks",
+            "description": "Get stream analyzer services health checks",
             "content": {
               "application/json": {
                 "schema": {

@@ -6,7 +6,7 @@ export const audioStreamersApi = {
    * List all registered audio streamers: GET /api/audio-streamers
    */
   async listAudioStreamers(): Promise<AudioStreamer[]> {
-    const raw = await request<unknown>('/api/relay', '/api/audio-streamers', {
+    const raw = await request<unknown>('/api/analyzer', '/api/audio-streamers', {
       method: 'GET',
       errorContextTitle: 'Failed to fetch audio streamers',
     });
@@ -41,7 +41,7 @@ export const audioStreamersApi = {
       name: payload.name,
     };
 
-    const raw = await request<unknown>('/api/relay', '/api/audio-streamers', {
+    const raw = await request<unknown>('/api/analyzer', '/api/audio-streamers', {
       method: 'POST',
       body: JSON.stringify(body),
       errorContextTitle: 'Failed to register audio streamer',

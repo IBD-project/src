@@ -15,3 +15,6 @@ Clasify against acoustic events from:
 - codec used to server streams to users: Opus codec, fmp4 container
 - streamer-to-server packet protocol: `[streamer_id 16 B UUID][session_id 16 B UUID][session_start i64 LE][session_seq u64 LE][start_timestamp i64 LE][WebM bytes]`
 
+```sh
+docker compose up --build -d
+```

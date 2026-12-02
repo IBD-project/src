@@ -46,7 +46,7 @@ pub struct CreateAudioStreamerRequest {
 pub fn app_router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/health/check", get(health_check))
-        .route("/health/check/stream-relay", get(stream_relay_health_check))
+        .route("/health/check/stream-analyzer", get(stream_analyzer_health_check))
         .route("/audio/options", get(get_audio_options))
         .route(
             "/audio-streamers",
@@ -72,7 +72,7 @@ pub fn app_router() -> Router<Arc<AppState>> {
     ),
     paths(
         health_check,
-        stream_relay_health_check,
+        stream_analyzer_health_check,
         get_audio_options,
         create_simulated_streamer,
         get_all_streamer_status,
@@ -112,15 +112,15 @@ async fn health_check(State(_state): State<Arc<AppState>>) -> impl IntoResponse 
 
 #[utoipa::path(
     get,
-    path = "/health/check/stream-relay",
+    path = "/health/check/stream-analyzer",
     responses(
-        (status = StatusCode::OK, body = HealthStatusResponse, description = "Get stream relay services health checks"),
+        (status = StatusCode::OK, body = HealthStatusResponse, description = "Get stream analyzer services health checks"),
     ),
     tag = "Health Check",
     summary = "Health Check",
     description = "Checks status flags updated by the background monitor worker for external services",
 )]
-async fn stream_relay_health_check(State(state): State<Arc<AppState>>) -> impl IntoResponse {
+async fn stream_analyzer_health_check(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     let gateway_ok = state.audio_gateway_health.load(Ordering::Relaxed);
 
     (

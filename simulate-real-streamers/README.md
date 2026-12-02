@@ -25,11 +25,11 @@ Design an admin dashboard for managing audio streamers simulated as docker conta
 The platform is scalable and based on a microservices architecture:
 
 - backend (orchestrator): provides an API to interact with the Docker API
-- frontend: admin dashboard for interacting with Stream Relay and the orchestrator
+- frontend: admin dashboard for interacting with Stream Analyzer and the orchestrator
 - redis: stores audio config metadata
 - S3 storage: stores the actual audio files
 
-The platform interacts with an external Stream Relay stack.
+The platform interacts with an external Stream Analyzer stack.
 
 ## Requirements
 
@@ -47,14 +47,14 @@ Endpoints:
 | DELETE | `/audio-streamers`              | Equivalent of `docker rm -f <prefix>-<streamer UUID>` across all streamers    |
 | DELETE | `/audio-streamers/{id}`         | Equivalent of `docker rm -f <prefix>-<streamer UUID>`                         |
 | GET    | `/audio-streamers/{id}/logs`    | Streams all container logs over SSE (no tail allowed)                         |
-| GET    | `/audio-streamers/{id}/config`  | Retrieves the audio streamer audio config from redis (no Stream Relay dep.)   |
+| GET    | `/audio-streamers/{id}/config`  | Retrieves the audio streamer audio config from redis (no Stream Analyzer dep.)   |
 
 ### Frontend
 
 Features:
 
-- overlay modal to register an audio streamer in Stream Relay
-- table of audio streamers simulated as docker containers (no dependency on Stream Relay)
+- overlay modal to register an audio streamer in Stream Analyzer
+- table of audio streamers simulated as docker containers (no dependency on Stream Analyzer)
 - upload to the internal audio file storage
 - terminal drawer to display audio streamer logs
 
@@ -70,7 +70,7 @@ Columns:
 
 - audio streamer name & UUID
 - status key & validity
-- audio profile (DON'T depend on Stream Relay: display the audio config from the internal Redis)
+- audio profile (DON'T depend on Stream Analyzer: display the audio config from the internal Redis)
 - container status
 - actions: "Logs", "Launch"/"Stop"
 
@@ -91,22 +91,22 @@ Filtering (done in the frontend, no backend queries):
 Displays the health of the following services, including the ports they are hardcoded to run on:
 
 - orchestrator
-- external Stream Relay services: backend, audio gateway
+- external Stream Analyzer services: backend, audio gateway
 
 ### Audio streamer
 
 - MUST use a single audio file and play it in a continuous audio loop, repeating it over and over
   again with no padding
-- implements the communication protocol Stream Relay expects
+- implements the communication protocol Stream Analyzer expects
 
 ## Acceptance criteria
 
-- the dashboard syncs audio streamers from the Stream Relay stack
-- polling the audio config of a running audio streamer DOESN'T depend on Stream Relay: even if
+- the dashboard syncs audio streamers from the Stream Analyzer stack
+- polling the audio config of a running audio streamer DOESN'T depend on Stream Analyzer: even if
   the external services are down, the config MUST be fetched from redis memory
-- the orchestrator MUST be independent of Stream Relay and launch/stop simulated audio streamers
+- the orchestrator MUST be independent of Stream Analyzer and launch/stop simulated audio streamers
   even if the external services are down
-- port forwarding: use different ports than Stream Relay does
+- port forwarding: use different ports than Stream Analyzer does
 - analyze best practices for scalable file provisioning on audio streamer containers with audio
   config
   - the audio file running on the audio streamer MUST be retrievable at any time
@@ -129,7 +129,7 @@ Displays the health of the following services, including the ports they are hard
 
 ```mermaid
 flowchart LR
-    subgraph StreamRelay["Stream Relay"]
+    subgraph StreamAnalyzer["Stream Analyzer"]
         AG["audio gateway"]
         BE["backend"]
     end

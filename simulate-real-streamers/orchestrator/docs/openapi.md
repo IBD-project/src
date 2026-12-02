@@ -6,7 +6,7 @@
 
 - [Health Check](#health-check)
   - [GET /health/check](#get-healthcheck)
-  - [GET /health/check/stream-relay](#get-healthcheckstream-relay)
+  - [GET /health/check/stream-analyzer](#get-healthcheckstream-analyzer)
 - [Settings](#settings)
   - [GET /audio/options](#get-audiooptions)
 - [Audio Streamers](#audio-streamers)
@@ -53,9 +53,9 @@ None.
 |---|---|---|---|---|
 | `msg` | string | no |  |  |
 
-### GET /health/check/stream-relay
+### GET /health/check/stream-analyzer
 
-`stream_relay_health_check`
+`stream_analyzer_health_check`
 
 **Health Check**
 
@@ -73,7 +73,7 @@ None.
 
 | Status | Description | Content-Type | Schema |
 |---|---|---|---|
-| 200 | Get stream relay services health checks | `application/json` | `HealthStatusResponse` |
+| 200 | Get stream analyzer services health checks | `application/json` | `HealthStatusResponse` |
 
 ##### 200 OK – `HealthStatusResponse`
 
