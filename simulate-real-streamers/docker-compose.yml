@@ -75,7 +75,6 @@ services:
 
       STREAMER_DCKR_IMG_NAME: ${IMAGE_REGISTRY_URL}/sim-opus/streamer:dev
       STREAMER_DCKR_CONTAINER_PREFIX: "opus-streamer"
-      ENC_KEYS_API_URL: "http://host.docker.internal:7070"
       AUDIO_GATEWAY_URL: "http://host.docker.internal:4444"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

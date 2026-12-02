@@ -11,11 +11,58 @@ use tokio::time;
 
 use crate::audio_provision;
 
+/// Path of the audio gateway WebSocket ingest endpoint.
+const INGEST_PATH: &str = "/audio/ingest";
+
+/// Size of the binary frame header expected by the audio gateway.
+pub const PACKET_HEADER_LEN: usize = 16 + 16 + 8 + 8 + 8;
+
+/// Builds the WebSocket ingest URL from the audio gateway base URL.
+///
+/// `http://` maps to `ws://` and `https://` maps to `wss://`.
+/// A base URL that already uses `ws://` or `wss://` is kept as is.
+pub fn build_ingest_url(audio_gateway_url: &str) -> String {
+    let base = audio_gateway_url.trim_end_matches('/');
+
+    let ws_base_url = if let Some(stripped) = base.strip_prefix("http://") {
+        format!("ws://{stripped}")
+    } else if let Some(stripped) = base.strip_prefix("https://") {
+        format!("wss://{stripped}")
+    } else {
+        base.to_string()
+    };
+
+    format!("{ws_base_url}{INGEST_PATH}")
+}
+
+/// Builds one binary frame in the format the audio gateway expects:
+/// `[streamer_id 16 B UUID][session_id 16 B UUID][session_start i64 LE][session_seq u64 LE]`
+/// `[start_timestamp i64 LE][WebM bytes]`.
+pub fn build_packet(
+    streamer_id_bytes: &[u8; 16],
+    session_id_bytes: &[u8; 16],
+    session_start: i64,
+    session_seq: u64,
+    start_timestamp: i64,
+    webm: &[u8],
+) -> Vec<u8> {
+    let mut payload: Vec<u8> = Vec::with_capacity(PACKET_HEADER_LEN + webm.len());
+    payload.extend_from_slice(streamer_id_bytes);
+    payload.extend_from_slice(session_id_bytes);
+    payload.extend_from_slice(&session_start.to_le_bytes());
+    payload.extend_from_slice(&session_seq.to_le_bytes());
+    payload.extend_from_slice(&start_timestamp.to_le_bytes());
+    payload.extend_from_slice(webm);
+    payload
+}
+
 async fn send_audio_adc_loop(
     mut ws_sender: SplitSink<WebSocketStream<MaybeTlsStream<TcpStream>>, Message>,
     mut ws_receiver: SplitStream<WebSocketStream<MaybeTlsStream<TcpStream>>>,
     streamer_id_bytes: [u8; 16],
     streamer_id: &Uuid,
+    session_id: Uuid,
+    session_start: i64,
 
     pcm_buffer: &[f32],
     sample_rate: u32,
@@ -26,6 +73,7 @@ async fn send_audio_adc_loop(
     let mut interval = time::interval(Duration::from_secs(chunk_duration_seconds));
     
     let mut pcm_idx: usize = 0;
+    let mut session_seq: u64 = 0;
 
     loop {
         tokio::select! {
@@ -47,12 +95,20 @@ async fn send_audio_adc_loop(
                     opus_encoder,
                 );
 
-                // Binary format: [StreamerUUID 16b][Start Timestamp 8b][Samples audio_chunks[idx] b]
-                let mut payload: Vec<u8> = Vec::with_capacity(16 + 8 + opus_stream.len());
-                log::info!("Packet Streamer ID = {}", Uuid::from_bytes(streamer_id_bytes));
-                payload.extend_from_slice(&streamer_id_bytes);
-                payload.extend_from_slice(&start_timestamp.to_le_bytes());
-                payload.extend_from_slice(&opus_stream);
+                let payload = build_packet(
+                    &streamer_id_bytes,
+                    session_id.as_bytes(),
+                    session_start,
+                    session_seq,
+                    start_timestamp,
+                    &opus_stream,
+                );
+                log::info!(
+                    "Packet streamer_id={} session_id={} session_seq={}",
+                    streamer_id,
+                    session_id,
+                    session_seq
+                );
 
                 if let Err(e) = ws_sender
                     .send(Message::Binary(payload.into()))
@@ -66,6 +122,7 @@ async fn send_audio_adc_loop(
                         streamer_id,
                         pcm_chunk.len()
                     );
+                    session_seq += 1;
                 }
             }
             msg = ws_receiver.next() => {
@@ -114,15 +171,7 @@ pub async fn websocket_connection_handler(
 ) {
     const RECONNECTION_BACKOFF_SECONDS: u64 = 3;
 
-    let ws_base_url = if let Some(stripped) = audio_gateway_url.strip_prefix("http://") {
-        format!("ws://{stripped}")
-    } else if let Some(stripped) = audio_gateway_url.strip_prefix("https://") {
-        format!("wss://{stripped}")
-    } else {
-        audio_gateway_url.clone()
-    };
-
-    let url = format!("{}/ws/audio/ingest/{}", ws_base_url, streamer_id);
+    let url = build_ingest_url(&audio_gateway_url);
 
     loop {
         log::info!(
@@ -131,7 +180,14 @@ pub async fn websocket_connection_handler(
         );
         match tokio_tungstenite::connect_async(&url).await {
             Ok((ws_stream, _)) => {
-                log::info!("WebSocket Connected!");
+                // Each WebSocket connection is a new session: new session_id, session_seq from 0.
+                let session_id = Uuid::new_v4();
+                let session_start: i64 = Utc::now().timestamp();
+                log::info!(
+                    "WebSocket Connected! session_id={} session_start={}",
+                    session_id,
+                    session_start
+                );
 
                 let (write, read) = ws_stream.split();
 
@@ -140,6 +196,8 @@ pub async fn websocket_connection_handler(
                     read,
                     streamer_id_bytes,
                     &streamer_id,
+                    session_id,
+                    session_start,
                     &pcm_buffer,
                     sample_rate,
                     num_channels,
@@ -196,6 +254,8 @@ mod tests {
             read,
             *streamer_id.as_bytes(),
             &streamer_id,
+            Uuid::new_v4(),
+            Utc::now().timestamp(),
             &pcm_buffer,
             8000,
             1,
@@ -211,27 +271,29 @@ mod tests {
         let addr = listener.local_addr().unwrap();
 
         let streamer_id = Uuid::new_v4();
+        let session_id = Uuid::new_v4();
+        let session_start: i64 = Utc::now().timestamp();
 
         let server_handle = tokio::spawn(async move {
             let (stream, _) = listener.accept().await.unwrap();
             let mut ws_stream = tokio_tungstenite::accept_async(stream).await.unwrap();
-            
-            // Receive first audio packet
-            if let Some(Ok(Message::Binary(bin))) = ws_stream.next().await {
-                // Packet: [streamer_id 16b][timestamp 8b][webm opus stream]
-                assert!(bin.len() >= 24);
-                let received_streamer_id = Uuid::from_slice(&bin[0..16]).unwrap();
-                assert_eq!(received_streamer_id, streamer_id);
 
-                let mut ts_bytes = [0u8; 8];
-                ts_bytes.copy_from_slice(&bin[16..24]);
-                let ts = i64::from_le_bytes(ts_bytes);
-                assert!(ts > 0);
+            // Receive the first two audio packets
+            for expected_seq in 0u64..2 {
+                let Some(Ok(Message::Binary(bin))) = ws_stream.next().await else {
+                    panic!("Expected binary message from client");
+                };
+                // Packet: [streamer_id 16 B][session_id 16 B][session_start i64 LE]
+                //         [session_seq u64 LE][start_timestamp i64 LE][WebM bytes]
+                assert!(bin.len() > PACKET_HEADER_LEN);
+                assert_eq!(Uuid::from_slice(&bin[0..16]).unwrap(), streamer_id);
+                assert_eq!(Uuid::from_slice(&bin[16..32]).unwrap(), session_id);
+                assert_eq!(i64::from_le_bytes(bin[32..40].try_into().unwrap()), session_start);
+                assert_eq!(u64::from_le_bytes(bin[40..48].try_into().unwrap()), expected_seq);
+                assert!(i64::from_le_bytes(bin[48..56].try_into().unwrap()) >= session_start);
 
-                let webm_data = &bin[24..];
+                let webm_data = &bin[PACKET_HEADER_LEN..];
                 assert!(!webm_data.is_empty(), "WebM stream must not be empty");
-            } else {
-                panic!("Expected binary message from client");
             }
         });
 
@@ -249,6 +311,8 @@ mod tests {
                 read,
                 *streamer_id.as_bytes(),
                 &streamer_id,
+                session_id,
+                session_start,
                 &pcm_buffer,
                 8000,
                 1,
@@ -259,7 +323,27 @@ mod tests {
         });
 
         server_handle.await.unwrap();
-        // Abort the client loop now that the packet was verified
+        // Abort the client loop now that the packets were verified
         loop_handle.abort();
+    }
+
+    #[test]
+    fn test_build_ingest_url_maps_scheme_and_path() {
+        assert_eq!(
+            build_ingest_url("http://host.docker.internal:4444"),
+            "ws://host.docker.internal:4444/audio/ingest"
+        );
+        assert_eq!(
+            build_ingest_url("https://gateway.example.com/"),
+            "wss://gateway.example.com/audio/ingest"
+        );
+        assert_eq!(
+            build_ingest_url("wss://gateway.example.com"),
+            "wss://gateway.example.com/audio/ingest"
+        );
+        assert_eq!(
+            build_ingest_url("ws://127.0.0.1:4444"),
+            "ws://127.0.0.1:4444/audio/ingest"
+        );
     }
 }

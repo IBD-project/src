@@ -25,7 +25,6 @@ use crate::utils::{docker_utils, redis_utils};
 
 #[derive(Serialize, ToResponse, ToSchema)]
 pub struct HealthStatusResponse {
-    pub enc_keys_api_ok: bool,
     pub audio_gateway_ok: bool,
     pub message: String,
 }
@@ -33,8 +32,6 @@ pub struct HealthStatusResponse {
 #[derive(Serialize, ToResponse, ToSchema)]
 pub struct HealthCheckResponse {
     pub err: String,
-    pub enc_keys_api_ok: bool,
-    pub enc_keys_base_url: String,
     pub audio_gateway_ok: bool,
     pub audio_gateway_base_url: String,
 }
@@ -124,15 +121,12 @@ async fn health_check(State(_state): State<Arc<AppState>>) -> impl IntoResponse 
     description = "Checks status flags updated by the background monitor worker for external services",
 )]
 async fn stream_relay_health_check(State(state): State<Arc<AppState>>) -> impl IntoResponse {
-    let enc_keys_ok = state.enc_keys_api_health.load(Ordering::Relaxed);
     let gateway_ok = state.audio_gateway_health.load(Ordering::Relaxed);
 
     (
         StatusCode::OK,
         Json(HealthCheckResponse {
             err: "Downstream health check failed".into(),
-            enc_keys_api_ok: enc_keys_ok,
-            enc_keys_base_url: state.enc_keys_api_url.clone(),
             audio_gateway_ok: gateway_ok,
             audio_gateway_base_url: state.audio_gateway_url.clone(),
         })
@@ -333,7 +327,6 @@ async fn create_simulated_streamer(
         audio_config.sample_rate as u32,
         audio_config.num_channels as u8,
         audio_config.chunk_seconds,
-        &state.enc_keys_api_url,
         &state.audio_gateway_url,
 
         &audio_config.s3_audio_key,

@@ -25,7 +25,6 @@ const ENV_REDIS_URL: &str = "REDIS_URL";
 const ENV_STREAMER_DCKR_IMG_NAME: &str = "STREAMER_DCKR_IMG_NAME";
 const ENV_STREAMER_DCKR_CONTAINER_PREFIX: &str = "STREAMER_DCKR_CONTAINER_PREFIX";
 const ENV_STREAMER_DCKR_SVC_PREFIX: &str = "STREAMER_DCKR_SVC_PREFIX";
-const ENV_ENC_KEYS_API_URL: &str = "ENC_KEYS_API_URL";
 const ENV_AUDIO_GATEWAY_URL: &str = "AUDIO_GATEWAY_URL";
 
 const ENV_S3_USER: &str = "S3_ADMIN_USER";
@@ -141,10 +140,8 @@ pub struct AppState {
     pub streamer_dckr_img_name: String,
     pub streamer_dckr_container_prefix: String,
 
-    pub enc_keys_api_url: String,
     pub audio_gateway_url: String,
 
-    pub enc_keys_api_health: AtomicBool,
     pub audio_gateway_health: AtomicBool,
 }
 
@@ -195,13 +192,6 @@ async fn health_check_worker(state: Arc<AppState>) {
         "Health check endpoint: {}",
         format!(
             "{}/health/check",
-            state.enc_keys_api_url.trim_end_matches('/')
-        )
-    );
-    log::info!(
-        "Health check endpoint: {}",
-        format!(
-            "{}/health/check",
             state.audio_gateway_url.trim_end_matches('/')
         )
     );
@@ -209,21 +199,12 @@ async fn health_check_worker(state: Arc<AppState>) {
     loop {
         interval.tick().await;
 
-        let enc_keys_ok = check_endpoint(&state.http_client, &state.enc_keys_api_url).await;
-        state
-            .enc_keys_api_health
-            .store(enc_keys_ok, Ordering::Relaxed);
-
         let gateway_ok = check_endpoint(&state.http_client, &state.audio_gateway_url).await;
         state
             .audio_gateway_health
             .store(gateway_ok, Ordering::Relaxed);
 
-        log::info!(
-            "Health tick: enc_keys={}, gateway={}",
-            enc_keys_ok,
-            gateway_ok
-        );
+        log::info!("Health tick: gateway={}", gateway_ok);
     }
 }
 
@@ -266,10 +247,8 @@ async fn main() {
         streamer_dckr_container_prefix: env::var(ENV_STREAMER_DCKR_CONTAINER_PREFIX)
             .or_else(|_| env::var(ENV_STREAMER_DCKR_SVC_PREFIX))
             .expect(&format!("Neither {} nor {} environment variable is set", ENV_STREAMER_DCKR_CONTAINER_PREFIX, ENV_STREAMER_DCKR_SVC_PREFIX)),
-        enc_keys_api_url: get_env_var(ENV_ENC_KEYS_API_URL),
         audio_gateway_url: get_env_var(ENV_AUDIO_GATEWAY_URL),
 
-        enc_keys_api_health: AtomicBool::new(false),
         audio_gateway_health: AtomicBool::new(false),
     });
 

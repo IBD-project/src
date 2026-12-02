@@ -42,7 +42,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 # ETAPA 2: Runtime (foloseste aceeasi versiune de Alpine)
 FROM alpine:latest
 
-RUN apk add --no-cache libgcc libstdc++
+# ca-certificates: root CAs for wss:// (rustls native roots)
+RUN apk add --no-cache libgcc libstdc++ ca-certificates
 WORKDIR /app
 
 # Binarul din ETAPA 1

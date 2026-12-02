@@ -80,7 +80,6 @@ None.
 | Field | Type | Optional | Constraints | Description |
 |---|---|---|---|---|
 | `audio_gateway_ok` | boolean | no |  |  |
-| `enc_keys_api_ok` | boolean | no |  |  |
 | `message` | string | no |  |  |
 
 ## Settings

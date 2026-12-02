@@ -225,7 +225,6 @@ pub async fn launch_container(
     sample_rate: u32,
     num_channels: u8,
     chunk_duration_seconds: u64,
-    enc_keys_api_url: &str,
     audio_gateway_url: &str,
     s3_audio_key: &str,
 ) -> Result<String, String> {
@@ -236,7 +235,6 @@ pub async fn launch_container(
         format!("SAMPLE_RATE={}", sample_rate),
         format!("NUM_CHANNELS={}", num_channels),
         format!("CHUNK_DURATION_SECONDS={}", chunk_duration_seconds),
-        format!("ENC_KEYS_API_URL={}", enc_keys_api_url),
         format!("AUDIO_GATEWAY_URL={}", audio_gateway_url),
 
         format!("GET_AUDIO_FILE_EP_URL=http://host.docker.internal:{}/audio", API_PORT),

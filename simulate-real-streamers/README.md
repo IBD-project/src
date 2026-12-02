@@ -91,7 +91,7 @@ Filtering (done in the frontend, no backend queries):
 Displays the health of the following services, including the ports they are hardcoded to run on:
 
 - orchestrator
-- external Stream Relay services: backend, enc keys API, audio gateway
+- external Stream Relay services: backend, audio gateway
 
 ### Audio streamer
 
@@ -131,7 +131,6 @@ Displays the health of the following services, including the ports they are hard
 flowchart LR
     subgraph StreamRelay["Stream Relay"]
         AG["audio gateway"]
-        DEK["enc keys"]
         BE["backend"]
     end
 
@@ -144,15 +143,10 @@ flowchart LR
     ORCH["orchestrator"]
     FE["frontend"]
 
-    %% Streamer connections (to audio gateway & enc keys)
+    %% Streamer connections (to audio gateway)
     STR1 --> AG
-    STR1 --> DEK
-
     STR2 --> AG
-    STR2 --> DEK
-
     STRN --> AG
-    STRN --> DEK
 
     %% Orchestrator connections
     ORCH --> S3

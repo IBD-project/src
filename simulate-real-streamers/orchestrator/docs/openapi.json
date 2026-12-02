@@ -557,15 +557,11 @@
       "HealthStatusResponse": {
         "type": "object",
         "required": [
-          "enc_keys_api_ok",
           "audio_gateway_ok",
           "message"
         ],
         "properties": {
           "audio_gateway_ok": {
-            "type": "boolean"
-          },
-          "enc_keys_api_ok": {
             "type": "boolean"
           },
           "message": {
