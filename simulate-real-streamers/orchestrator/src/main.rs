@@ -1,10 +1,10 @@
 use bollard::Docker;
-use redis::aio::ConnectionManager as RedisConnection;
+use sea_orm::DatabaseConnection;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::utils::{docker_utils, redis_utils, s3_utils};
+use crate::utils::{db_utils, docker_utils, s3_utils};
 use serde::Serialize;
 use serde_repr::{Deserialize_repr, Serialize_repr};
 use std::env;
@@ -17,11 +17,13 @@ use utoipa::{OpenApi, ToResponse, ToSchema};
 use utoipa_swagger_ui::{Config, SwaggerUi};
 
 pub mod endpoints;
+pub mod entities;
+pub mod migrations;
 pub mod utils;
 
 pub const API_PORT: u16 = 8000;
 
-const ENV_REDIS_URL: &str = "REDIS_URL";
+const ENV_DATABASE_URL: &str = "DATABASE_URL";
 const ENV_STREAMER_DCKR_IMG_NAME: &str = "STREAMER_DCKR_IMG_NAME";
 const ENV_STREAMER_DCKR_CONTAINER_PREFIX: &str = "STREAMER_DCKR_CONTAINER_PREFIX";
 const ENV_STREAMER_DCKR_SVC_PREFIX: &str = "STREAMER_DCKR_SVC_PREFIX";
@@ -130,7 +132,7 @@ impl S3Config {
 }
 
 pub struct AppState {
-    pub redis_conn: RedisConnection,
+    pub db: DatabaseConnection,
     pub docker: Docker,
     pub http_client: Client,
 
@@ -217,7 +219,7 @@ async fn main() {
         )
         .init();
 
-    let redis_conn: RedisConnection = redis_utils::connect_redis(&get_env_var(ENV_REDIS_URL)).await;
+    let db: DatabaseConnection = db_utils::connect_and_migrate(&get_env_var(ENV_DATABASE_URL)).await;
     let docker = docker_utils::connect_docker().await;
 
     let s3_config = S3Config::load_env();
@@ -237,7 +239,7 @@ async fn main() {
 
 
     let state = Arc::new(AppState {
-        redis_conn,
+        db,
         docker,
         http_client: client,
         s3_client,

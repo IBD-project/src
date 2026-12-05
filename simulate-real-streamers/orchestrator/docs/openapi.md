@@ -186,7 +186,7 @@ Required: yes
 | Status | Description | Content-Type | Schema |
 |---|---|---|---|
 | 201 | Successfully created a simulated audio streamer | `application/json` | `MsgResponse` |
-| 404 | No in-memory audio config was created for this audio streamer | `application/json` | `ErrResponse` |
+| 404 | No audio config was stored for this audio streamer | `application/json` | `ErrResponse` |
 | 500 | An error occured | – | – |
 
 ##### 201 Created – `MsgResponse`

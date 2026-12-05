@@ -155,7 +155,7 @@
             }
           },
           "404": {
-            "description": "No in-memory audio config was created for this audio streamer",
+            "description": "No audio config was stored for this audio streamer",
             "content": {
               "application/json": {
                 "schema": {

@@ -11,11 +11,10 @@
     - [Audio streamer](#audio-streamer)
   - [Acceptance criteria](#acceptance-criteria)
   - [Out of scope](#out-of-scope)
-  - [Future improvements](#future-improvements)
   - [Solution documentation](#solution-documentation)
     - [Service interaction diagram](#service-interaction-diagram)
     - [Create audio config](#create-audio-config)
-    - [Redis audio config](#redis-audio-config)
+    - [PostgreSQL audio config](#postgresql-audio-config)
     - [Circular buffer](#circular-buffer)
   - [Bootstrap data](#bootstrap-data)
 
@@ -27,7 +26,7 @@ The platform is scalable and based on a microservices architecture:
 
 - backend (orchestrator): provides an API to interact with the Docker API
 - frontend: admin dashboard for interacting with Stream Analyzer and the orchestrator
-- redis: stores audio config metadata
+- PostgreSQL: stores audio config metadata (schema provisioned by the orchestrator)
 - S3 storage: stores the actual audio files
 
 The platform interacts with an external Stream Analyzer stack.
@@ -48,7 +47,7 @@ Endpoints:
 | DELETE | `/audio-streamers`              | Equivalent of `docker rm -f <prefix>-<streamer UUID>` across all streamers    |
 | DELETE | `/audio-streamers/{id}`         | Equivalent of `docker rm -f <prefix>-<streamer UUID>`                         |
 | GET    | `/audio-streamers/{id}/logs`    | Streams all container logs over SSE (no tail allowed)                         |
-| GET    | `/audio-streamers/{id}/config`  | Retrieves the audio streamer audio config from redis (no Stream Analyzer dep.)   |
+| GET    | `/audio-streamers/{id}/config`  | Retrieves the audio streamer audio config from PostgreSQL (no Stream Analyzer dep.) |
 
 ### Frontend
 
@@ -71,7 +70,7 @@ Columns:
 
 - audio streamer name & UUID
 - status key & validity
-- audio profile (DON'T depend on Stream Analyzer: display the audio config from the internal Redis)
+- audio profile (DON'T depend on Stream Analyzer: display the audio config from the internal PostgreSQL)
 - container status
 - actions: "Logs", "Launch"/"Stop"
 
@@ -104,7 +103,7 @@ Displays the health of the following services, including the ports they are hard
 
 - the dashboard syncs audio streamers from the Stream Analyzer stack
 - polling the audio config of a running audio streamer DOESN'T depend on Stream Analyzer: even if
-  the external services are down, the config MUST be fetched from redis memory
+  the external services are down, the config MUST be fetched from the internal PostgreSQL
 - the orchestrator MUST be independent of Stream Analyzer and launch/stop simulated audio streamers
   even if the external services are down
 - port forwarding: use different ports than Stream Analyzer does
@@ -119,10 +118,6 @@ Displays the health of the following services, including the ports they are hard
 - audio folders
 - bulk actions on simulated audio streamers
 - REST API orchestrator queries on audio streamer status / name identifiers
-
-## Future improvements
-
-- replace Redis with PostgreSQL
 
 ## Solution documentation
 
@@ -140,7 +135,7 @@ flowchart LR
     STRN["streamer-uuid n"]
 
     S3["S3"]
-    REDIS["Redis"]
+    PG["PostgreSQL"]
     ORCH["orchestrator"]
     FE["frontend"]
 
@@ -151,7 +146,7 @@ flowchart LR
 
     %% Orchestrator connections
     ORCH --> S3
-    ORCH --> REDIS
+    ORCH --> PG
     ORCH --> STR1
     ORCH --> STR2
     ORCH --> STRN
@@ -172,7 +167,7 @@ flowchart LR
     %% Main Services & Storage
     ORCH["orchestrator"]
     S3[("S3")]
-    REDIS[("Redis")]
+    PG[("PostgreSQL")]
     STR["streamer-UUID"]
 
     %% Interactions with step indices on arrows
@@ -181,27 +176,27 @@ flowchart LR
 
     REQ2 -- "(3)" --> ORCH
     ORCH -- "(4) check/kill exists" --> S3
-    ORCH -- "(5) audio-config" --> REDIS
+    ORCH -- "(5) audio-config" --> PG
     ORCH -- "(6) Docker API start" --> STR
 ```
 
-### Redis audio config
+### PostgreSQL audio config
 
-HSET `audio-configs:streamers`:
+Table `audio_configs`, created by the orchestrator at startup through an idempotent SeaORM migration
+(see [ADR-003](docs/adr/adr-03.md)):
 
-- Field: audio streamer UUID
-- Value (example):
+```sql
+CREATE TABLE audio_configs (
+    streamer_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    sample_rate INTEGER NOT NULL CHECK (sample_rate IN (8000, 12000, 16000, 24000, 48000)),
+    num_channels SMALLINT NOT NULL CHECK (num_channels IN (1, 2)),
+    chunk_seconds BIGINT NOT NULL CHECK (chunk_seconds >= 0),
+    s3_audio_key TEXT NOT NULL
+);
+```
 
-  ```json
-  {
-    "sample_rate":48000,
-    "num_channels":2,
-    "chunk_seconds":60,
-    "s3_audio_key":"bell.wav"
-  }
-  ```
-
-- no TTL
+- one row per audio streamer, keyed by the audio streamer UUID
+- rows are immutable: a second insert for the same UUID is rejected (no overwrite)
 
 ### Circular buffer
 
@@ -262,12 +257,12 @@ from this folder (where `church-bells.wav` lives) after `docker compose up`.
    (`chunk_seconds = 1`, `num_channels = 1`, `sample_rate = 48000`)
 
 ```bash
-./bootstrap.sh
+./bootstrap.py
 ```
 
 Overridable environment variables: `ORCH_URL` (default `http://localhost:8000`), `AUDIO_FILE`
 (default `church-bells.wav`), `STREAMER_ID` (fixed default UUID, so re-runs target the same
-streamer). Source: [bootstrap.sh](bootstrap.sh).
+streamer). Source: [bootstrap.py](bootstrap.py).
 
 Caveats (not verified against a running stack):
 

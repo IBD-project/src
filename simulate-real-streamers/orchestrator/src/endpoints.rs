@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 use crate::{AppState, AudioOptionsResponse, ChannelCount, ErrResponse, MsgResponse, SampleRate};
 use crate::s3_utils;
-use crate::utils::{docker_utils, redis_utils};
+use crate::utils::{db_utils, docker_utils};
 
 #[derive(Serialize, ToResponse, ToSchema)]
 pub struct HealthStatusResponse {
@@ -40,7 +40,7 @@ pub struct HealthCheckResponse {
 #[serde(deny_unknown_fields)]
 pub struct CreateAudioStreamerRequest {
     streamer_id: Uuid,
-    audio_config: Option<redis_utils::AudioConfig>
+    audio_config: Option<db_utils::AudioConfig>
 }
 
 pub fn app_router() -> Router<Arc<AppState>> {
@@ -224,15 +224,15 @@ async fn get_streamer_audio_config(
         matched_path.as_str(),
     );
 
-    match redis_utils::get_streamer_audio_config(
-        state.redis_conn.clone(),
+    match db_utils::get_streamer_audio_config(
+        &state.db,
         &id
     ).await
     {
         Ok(Some(config)) => (StatusCode::OK, Json(config)).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(err) => {
-            log::error!("Failed to retrieve in-memory audio config due to: {}", err);
+            log::error!("Failed to retrieve stored audio config due to: {}", err);
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }
@@ -245,7 +245,7 @@ async fn get_streamer_audio_config(
     path = "/audio-streamers",
     responses(
         (status = StatusCode::CREATED, body = MsgResponse, description = "Successfully created a simulated audio streamer"),
-        (status = StatusCode::NOT_FOUND, body = ErrResponse, description = "No in-memory audio config was created for this audio streamer"),
+        (status = StatusCode::NOT_FOUND, body = ErrResponse, description = "No audio config was stored for this audio streamer"),
         (status = StatusCode::INTERNAL_SERVER_ERROR, description = "An error occured"),
     ),
     tag = "Audio Streamers",
@@ -269,30 +269,30 @@ async fn create_simulated_streamer(
 
 
     if let Some(audio_config) = payload.audio_config {
-        match redis_utils::create_streamer_audio_config(
-            state.redis_conn.clone(),
+        match db_utils::create_streamer_audio_config(
+            &state.db,
             &payload.streamer_id,
             &audio_config,
         ).await {
             Ok(()) => {
                 log::info!("Audio config successfully created for audio streamer: {}", payload.streamer_id);
             },
-            Err(redis_utils::CreateConfigError::AlreadyExists) => {
+            Err(db_utils::CreateConfigError::AlreadyExists) => {
                 log::error!("Conflict: Audio config already exists for audio streamer: {}", payload.streamer_id);
                 return (
                     StatusCode::BAD_REQUEST,
                     Json(ErrResponse::from("Audio config for targeted audio streamer was already provisioned and cannot be overwritten"))
                 ).into_response(); 
             },
-            Err(redis_utils::CreateConfigError::Serialization(e)) => {
-                log::error!("Payload serialization failed: {}", e);
+            Err(db_utils::CreateConfigError::OutOfRange(e)) => {
+                log::error!("Invalid audio config: {}", e);
                 return (
                     StatusCode::BAD_REQUEST,
-                    Json(ErrResponse::from("Failed to serialize audio streamer audio config JSON"))
+                    Json(ErrResponse::from(&format!("Invalid audio config: {}", e)))
                 ).into_response(); 
             },
-            Err(redis_utils::CreateConfigError::Redis(e)) => {
-                log::error!("Redis storage failure: {}", e);
+            Err(db_utils::CreateConfigError::Database(e)) => {
+                log::error!("Postgres storage failure: {}", e);
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             }
         }
@@ -300,8 +300,8 @@ async fn create_simulated_streamer(
 
 
 
-    let audio_config = match redis_utils::get_streamer_audio_config(
-        state.redis_conn.clone(),
+    let audio_config = match db_utils::get_streamer_audio_config(
+        &state.db,
         &payload.streamer_id
     ).await
     {
@@ -309,11 +309,11 @@ async fn create_simulated_streamer(
         Ok(None) => {
             return (
                 StatusCode::NOT_FOUND,
-                Json(ErrResponse::from("No in-memory audio config was created for this audio streamer"))
+                Json(ErrResponse::from("No audio config was stored for this audio streamer"))
             ).into_response();
         },
         Err(err) => {
-            log::error!("Failed to retrieve in-memory audio streamer config due to: {}", err);
+            log::error!("Failed to retrieve stored audio streamer config due to: {}", err);
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
@@ -538,8 +538,8 @@ pub async fn get_running_streamers_using_audio(
         .await?;
 
         if status == Some(docker_utils::ContainerStatus::Running) {
-            if let Some(config) = redis_utils::get_streamer_audio_config(
-                state.redis_conn.clone(),
+            if let Some(config) = db_utils::get_streamer_audio_config(
+                &state.db,
                 &streamer_id,
             )
             .await?
