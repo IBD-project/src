@@ -9,7 +9,7 @@ timelines, and fMP4 media bytes to browser clients (`hls.js`).
 ## 1. Role in the System
 
 `hls-server` is the read-path delivery service for real-time and historical audio streams (`PRD.md`
-§5.3, `ARCHITECTURE.md` §01, ADR-004, ADR-007).
+#5.3, `ARCHITECTURE.md` #01, ADR-004, ADR-007).
 
 What `hls-server` **does**:
 - Queries the `hls_segment` index in PostgreSQL (written by `audio-disk-saver`) via SeaORM.
@@ -21,8 +21,8 @@ What `hls-server` **does**:
 What `hls-server` **explicitly does not do**:
 - Does **not** consume Kafka or touch WebM chunks.
 - Does **not** transcode or remux audio (`audio-disk-saver` already writes fMP4/Opus per ADR-006).
-- Does **not** perform authentication, user accounts, or device ownership checks (`PRD.md` §2, §8).
-- Does **not** support Safari / Apple native HLS (`ARCHITECTURE.md` §05; Opus in fMP4 targets
+- Does **not** perform authentication, user accounts, or device ownership checks (`PRD.md` #2, #8).
+- Does **not** support Safari / Apple native HLS (`ARCHITECTURE.md` #05; Opus in fMP4 targets
   MSE-capable browsers via `hls.js`).
 
 ```mermaid
@@ -48,13 +48,13 @@ flowchart LR
     retention, and still cannot supply exact `duration_ms`, `discontinuity`, or stable `media_seq`.
   - Reading `(stream_id, media_seq)` from Postgres gives exact ordering, durations, init-segment
     transitions, and discontinuity counters in a single indexed query.
-- **Why proxy S3 bytes instead of returning presigned S3 redirects (ADR-007 §5 & Open Questions):**
+- **Why proxy S3 bytes instead of returning presigned S3 redirects (ADR-007 #5 & Open Questions):**
   - In `docker-compose.yml`, `rustfs` is isolated on the internal `s3-net` network (`rustfs:9000` is
     not exposed to the host or browser).
   - Proxying through `hls-server` keeps S3 credentials and internal hostnames private, avoids CORS
     configuration across origins, and lets `hls-server` set HTTP `Cache-Control` headers cleanly.
 - **Why sliding `live.m3u8` + bounded `VOD` `dvr.m3u8` instead of `EXT-X-PLAYLIST-TYPE:EVENT`:**
-  - RFC 8216 §6.2.1 forbids removing segments from an `EVENT` playlist, so a multi-day stream would
+  - RFC 8216 #6.2.1 forbids removing segments from an `EVENT` playlist, so a multi-day stream would
     grow the playlist without bound.
   - Separating `live.m3u8` (sliding tail window, no `EXT-X-ENDLIST`) from `dvr.m3u8` (bounded
     `[from, to]` window with `EXT-X-PLAYLIST-TYPE:VOD` and `EXT-X-ENDLIST`) keeps live reloads
@@ -98,11 +98,11 @@ Both `live.m3u8` and `dvr.m3u8` share the same core tag generator:
    - For `dvr.m3u8` only: `#EXT-X-PLAYLIST-TYPE:VOD`
 2. **Per-segment tags (in ascending `media_seq` order):**
    - `#EXT-X-DISCONTINUITY` when `seg.discontinuity == true`, **except on the very first segment**
-     in the playlist (RFC 8216 §6.2.1: a segment's discontinuity number equals
+     in the playlist (RFC 8216 #6.2.1: a segment's discontinuity number equals
      `EXT-X-DISCONTINUITY-SEQUENCE` plus preceding `EXT-X-DISCONTINUITY` tags; skipping it on index
      0 keeps `first.discontinuity_seq` exact).
    - `#EXT-X-MAP:URI="<relative_init_uri>"` on the first segment, and again whenever `seg.init_key`
-     differs from the previous segment's `init_key` (RFC 8216 §3.3 & §4.3.2.5).
+     differs from the previous segment's `init_key` (RFC 8216 #3.3 & #4.3.2.5).
    - `#EXT-X-PROGRAM-DATE-TIME:<ISO-8601 UTC ms>` derived from `seg.start_ts` (e.g.,
      `2026-11-25T10:00:00.000Z`). Applied to every segment so `hls.js` can seek accurately by date.
    - `#EXTINF:<duration_sec>,` formatted with 3 decimal places (`duration_ms / 1000.0`, e.g.,
@@ -116,7 +116,7 @@ Both `live.m3u8` and `dvr.m3u8` share the same core tag generator:
 
 - Queries the last `LIVE_WINDOW_SEGMENTS` rows for `stream_id` ordered by `media_seq DESC`, then
   reverses them to ascending order.
-- Per RFC 8216 §6.2.2, a live sliding playlist should cover at least 3 target durations (18 s). The
+- Per RFC 8216 #6.2.2, a live sliding playlist should cover at least 3 target durations (18 s). The
   proposed default is `LIVE_WINDOW_SEGMENTS = 10` (up to ~60 s of rolling live audio, configurable,
   enforced minimum `>= 3` when configured).
 - If a stream stalls, `hls-server` keeps returning the last available window without
@@ -161,7 +161,7 @@ sequenceDiagram
 ## 4. Core Endpoints & Protocol
 
 All REST endpoints are documented with `utoipa` and exposed via Swagger UI at `/swagger-ui` and
-`/api-doc/openapi.json` (per `CODYNG_STYLE.md` §08).
+`/api-doc/openapi.json` (per `CODYNG_STYLE.md` #08).
 
 | Method | Path | Purpose | Status Codes |
 |---|---|---|---|
@@ -243,7 +243,7 @@ All REST endpoints are documented with `utoipa` and exposed via Swagger UI at `/
 - **Path params:** `stream_id` (UUID), `object_name` (validated filename: either `<digits>.m4s` or
   `init-<digits>.mp4`). Rejecting arbitrary paths prevents directory/key traversal.
 - **Mapping to S3:** Maps directly to S3 key `stream-{stream_id}/{object_name}` in bucket
-  `S3_BUCKET` (`real-time-streams`), matching `audio-disk-saver`'s exact layout (ADR-006 §6).
+  `S3_BUCKET` (`real-time-streams`), matching `audio-disk-saver`'s exact layout (ADR-006 #6).
 - **Streaming & Headers (`200 OK`):**
   - Streams S3 `GetObject` body directly via `axum::body::Body::from_stream(...)` (no full-object
     buffering in memory).
@@ -267,7 +267,7 @@ errors:
 
 ## 5. Service Layout & Tech Stack
 
-Follows `ARCHITECTURE.md` §03 and `CODYNG_STYLE.md`:
+Follows `ARCHITECTURE.md` #03 and `CODYNG_STYLE.md`:
 
 ```text
 hls-server/
@@ -335,7 +335,7 @@ Please confirm or adjust these choices before implementation starts:
    Proposed default is `10` segments (~60 s, safely above RFC 8216's 3-segment minimum). Agree, or
    prefer a smaller/larger window?
 3. **DVR end behavior (`VOD` + `EXT-X-ENDLIST`):**
-   Proposed behavior follows ADR-007 §3: `dvr.m3u8` is a bounded `VOD` playlist with
+   Proposed behavior follows ADR-007 #3: `dvr.m3u8` is a bounded `VOD` playlist with
    `EXT-X-ENDLIST` (`from` and `to` required), and the UI switches to `live.m3u8` when returning to
    live. Agree, or should `to` be optional to allow playing straight into the live edge?
 4. **Empty stream / empty range status code:**

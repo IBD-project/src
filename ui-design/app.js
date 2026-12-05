@@ -11,7 +11,7 @@
  * Utilities
  * ===================================================================================== */
 
-const SEG_MS = 6000;                       // HLS segment length (PRD §5.3)
+const SEG_MS = 6000;                       // HLS segment length
 const RETENTION_MS = 24 * 3600 * 1000;     // how far back the mock DVR has data
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -186,7 +186,7 @@ window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
 window.addEventListener('resize', () => showView(location.hash.slice(1)));
 
 /* =====================================================================================
- * Live streams + DVR (PRD §5)
+ * Live streams + DVR
  * ===================================================================================== */
 
 const STREAMS = [
@@ -562,7 +562,7 @@ setInterval(tick, 250);
 setInterval(() => { if ($('#view-streams').classList.contains('active')) renderSparklines(); }, SEG_MS);
 
 /* =====================================================================================
- * Batch analysis (PRD §4)
+ * Batch analysis
  * ===================================================================================== */
 
 const BATCH_BINS = 64;
@@ -571,7 +571,7 @@ const BATCH_NYQUIST = 22050;   // mock assumes 44.1 kHz input
 const batch = { file: null, duration: null, response: null, frame: 0, history: [], audioUrl: null };
 
 /**
- * Mock server response. The PRD only says "a JSON array containing frequency, amplitude,
+ * Mock server response. The only known spec is "a JSON array containing frequency, amplitude,
  * frequency spectrum, signal energy"; the per-frame shape below is a placeholder.
  */
 function mockAnalysis(file, duration) {
@@ -718,7 +718,7 @@ $('#batch-history').addEventListener('click', e => {
 });
 
 /* =====================================================================================
- * Reference library (PRD §7)
+ * Reference library
  * ===================================================================================== */
 
 // Category names are an illustrative subset typed from memory, NOT checked against the
@@ -854,7 +854,7 @@ $('#dr-close').addEventListener('click', closeDrawer);
 $('#drawer-backdrop').addEventListener('click', closeDrawer);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
 
-/* ---------- Upload (PRD §7.2): one HTTP POST per file ---------- */
+/* ---------- Upload: one HTTP POST per file ---------- */
 
 const upload = { mode: 'single', queue: [], running: false, seq: 0 };
 

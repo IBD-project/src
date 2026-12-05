@@ -9,7 +9,7 @@ function assertRange(from: number, to: number) {
   if (to - from > MAX_DVR_RANGE_S) throw new Error(`range exceeds ${MAX_DVR_RANGE_S} s`);
 }
 
-/** Client for hls-server (see hls-server/README.md §4). Times are unix seconds, [from, to). */
+/** Client for hls-server. Times are unix seconds, [from, to). */
 export const hlsApi = {
   livePlaylistUrl: (streamId: string) => `${streamPath(streamId)}/live.m3u8`,
 

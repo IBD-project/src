@@ -76,4 +76,4 @@ public/worklets/rms-processor.js   # AudioWorklet: exact sum of squares per ~100
 - RMS is computed in the browser, only for audio that was played, and kept in memory for the session.
   AudioWorklet needs a secure context (https or `localhost`). Over plain http on a LAN IP, RMS falls back to
   sampling the analyser, and the UI shows "approx.".
-- The browser must support Media Source Extensions with Opus in fMP4. Safari is out of scope (ARCHITECTURE §05).
+- The browser must support Media Source Extensions with Opus in fMP4. Safari is out of scope (ARCHITECTURE #05).

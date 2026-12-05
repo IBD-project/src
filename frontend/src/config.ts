@@ -1,4 +1,4 @@
-/** HLS segment length (PRD §5.3, ADR-003). Segments can be shorter; never longer. */
+/** HLS segment length. Segments can be shorter; never longer. */
 export const SEG_MS = 6000;
 export const SEG_S = SEG_MS / 1000;
 

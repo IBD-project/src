@@ -44,15 +44,6 @@ code, pre { font-family: var(--mono); }
 .muted { color: var(--muted); }
 .thin { font-weight: 400; }
 .small-text { font-size: 12px; }
-.ref {
-  display: inline-block;
-  padding: 0 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  font-size: 11px;
-  color: var(--muted);
-  vertical-align: 1px;
-}
 
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 

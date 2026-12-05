@@ -103,7 +103,7 @@ pub fn build_playlist(
     let mut current_init: Option<&str> = None;
 
     for (idx, seg) in segments.iter().enumerate() {
-        // RFC 8216 §6.2.1: skip EXT-X-DISCONTINUITY on index 0 so EXT-X-DISCONTINUITY-SEQUENCE
+        // RFC 8216 #6.2.1: skip EXT-X-DISCONTINUITY on index 0 so EXT-X-DISCONTINUITY-SEQUENCE
         // equals the first listed segment's discontinuity sequence number.
         if idx > 0 && seg.discontinuity {
             writeln!(out, "#EXT-X-DISCONTINUITY").map_err(|e| e.to_string())?;

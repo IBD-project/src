@@ -5,7 +5,7 @@ import { StatMini } from '../components/ui/Stat';
 import { MAX_DVR_RANGE_S, SEG_S } from '../config';
 import { useStreamStatuses, useStreams } from '../hooks/queries';
 
-/** Live streams + DVR (PRD §5.3). `streamId` comes from /streams/$streamId. */
+/** Live streams + DVR. `streamId` comes from /streams/$streamId. */
 export function StreamsPage({ streamId }: { streamId?: string }) {
   const streams = useStreams();
   const statuses = useStreamStatuses(streams.data);
@@ -20,7 +20,7 @@ export function StreamsPage({ streamId }: { streamId?: string }) {
         <div>
           <h1>Live streams</h1>
           <p className="muted">
-            Streamers push audio over WebSocket. Listeners get HLS in {SEG_S} s segments. <span className="ref">PRD §5</span>
+            Streamers push audio over WebSocket. Listeners get HLS in {SEG_S} s segments.
           </p>
         </div>
         <div className="head-stats">

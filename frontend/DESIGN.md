@@ -6,7 +6,7 @@
 ## 01 Purpose
 
 This document describes how screens in the Sound Analysis frontend are built: tokens, components, layout, states,
-and the behaviour of the one screen that exists today, **Live streams / DVR** (PRD §5.3).
+and the behaviour of the one screen that exists today, **Live streams / DVR** (PRD #5.3).
 
 A new screen or component should be buildable from this document plus the code it points to, without guessing
 colours, spacing or interaction patterns.
@@ -155,7 +155,7 @@ opened, bookmarked or shared by link.
 
 ### 07.1 Layout (top to bottom)
 
-1. **Header:** title, one-line description with a `PRD §5` reference tag, then four `StatMini`: live count,
+1. **Header:** title, one-line description with a `PRD #5` reference tag, then four `StatMini`: live count,
    not-live count, HLS segment length, maximum DVR range.
 2. **Two columns:** stream list (320 px, sticky) | player column.
 3. **Player column**, in order:
@@ -285,7 +285,7 @@ encoding in 07.5 stays.
 ## 11 Open Decisions
 
 - End of a DVR range: playback currently stops with a toast ("Press LIVE or place the cursor"). Switching to live
-  automatically, or a DVR playlist that continues to the live edge, is undecided (ARCHITECTURE §05).
+  automatically, or a DVR playlist that continues to the live edge, is undecided (ARCHITECTURE #05).
 - Live/offline status is a frontend heuristic (18 s); no service reports it.
 - Light theme: tokens allow it; not designed.
 - Batch analysis and reference library screens: prototypes only (`ui-design/`), backends not implemented.

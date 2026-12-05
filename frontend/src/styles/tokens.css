@@ -1,7 +1,7 @@
 /*
  * Design tokens. Values come from ui-design/styles.css.
  * Components and canvas code (lib/canvas.ts `token()`) read these; never hardcode colours.
- * Dark theme only for now (see DESIGN.md §03).
+ * Dark theme only for now.
  */
 :root {
   color-scheme: dark;
