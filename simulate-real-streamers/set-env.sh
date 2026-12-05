@@ -14,11 +14,10 @@ gen_pwd() {
     LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom 2>/dev/null | head -c 32
 }
 
-redis_pass="$(gen_pwd)"
+postgres_pass="$(gen_pwd)"
 s3_pass="$(gen_pwd)"
 
-sed -e "s/^REDIS_PASSWORD=CHANGE_ME/REDIS_PASSWORD=${redis_pass}/" \
-    -e "s/^\(REDIS_URL=.*\)<CHANGE_ME>/\1${redis_pass}/" \
+sed -e "s/^POSTGRES_PASSWORD=CHANGE_ME/POSTGRES_PASSWORD=${postgres_pass}/" \
     -e "s/^S3_ROOT_PASSWORD=CHANGE_ME/S3_ROOT_PASSWORD=${s3_pass}/" \
     .env.example > .env
 

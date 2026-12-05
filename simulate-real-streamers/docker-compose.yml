@@ -1,47 +1,27 @@
 services:
-  redis:
-    image: redis:8.2.6-bookworm
-    command: redis-server --requirepass ${REDIS_PASSWORD}
+  postgres:
+    image: postgres:19.0-bookworm
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     volumes:
-      - redis-data:/data
+      # Postgres 18+ images declare VOLUME /var/lib/postgresql (PGDATA=/var/lib/postgresql/<major>/docker)
+      - postgres-data:/var/lib/postgresql
     networks:
-      - redis-net
+      - postgres-net
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 30s
       timeout: 3s
       retries: 3
       start_period: 10s
 
-  redis-insight:
-    image: redis/redisinsight:3.8.0
-    ports:
-      - target: 5540
-        published: 5544
-        protocol: tcp
-        mode: host
-    networks:
-      - redis-net
-    volumes:
-      - redis-insight-data:/data
-    environment:
-      RI_ACCEPT_TERMS_AND_CONDITIONS: "true"
-      RI_REDIS_HOST: redis
-      RI_REDIS_PORT: 6379
-      RI_REDIS_ALIAS: Redis
-      RI_REDIS_PASSWORD: ${REDIS_PASSWORD}
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:5540/api/health || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 15s
-
   rustfs:
     image: rustfs/rustfs:1.0.4-glibc
     ports:
       - target: 9001   # Console (UI) port
-        published: 9101
+        published: 3001
         protocol: tcp
         mode: host
     environment:
@@ -63,9 +43,10 @@ services:
     image: ${IMAGE_REGISTRY_URL}/sim-opus/orchestrator:dev
     build: ./orchestrator
     ports:
-      - "8000:8000"
+      - "3002:3002"
     environment:
-      REDIS_URL: ${REDIS_URL}
+      API_PORT: 3002
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
 
       S3_ADMIN_USER: ${S3_ROOT_USER}
       S3_ADMIN_PASSWORD: ${S3_ROOT_PASSWORD}
@@ -73,20 +54,19 @@ services:
       S3_REGION: ${S3_REGION}
       S3_AUDIO_BUCKET: ${S3_AUDIO_BUCKET}
 
-      STREAMER_DCKR_IMG_NAME: ${IMAGE_REGISTRY_URL}/sim-opus/streamer:dev
-      STREAMER_DCKR_CONTAINER_PREFIX: "opus-device"
-      ENC_KEYS_API_URL: "http://host.docker.internal:7070"
-      AUDIO_GATEWAY_URL: "http://host.docker.internal:4444"
+      STREAMER_DCKR_IMG_NAME: sim-opus-audio-streamer
+      STREAMER_DCKR_CONTAINER_PREFIX: "opus-streamer"
+      AUDIO_GATEWAY_URL: "http://host.docker.internal:4003"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
-      - redis-net
+      - postgres-net
       - frontend-net
       - s3-net
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/check || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://localhost:$${API_PORT}/health/check || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -96,7 +76,7 @@ services:
     image: ${IMAGE_REGISTRY_URL}/sim-opus/frontend:dev
     build: ./frontend
     ports:
-      - "8888:80"
+      - "3000:80"
     networks:
       - frontend-net
     extra_hosts:
@@ -109,11 +89,10 @@ services:
       start_period: 10s
 
 volumes:
-  redis-data:
-  redis-insight-data:
+  postgres-data:
   rustfs-data:
 
 networks:
-  redis-net:
+  postgres-net:
   frontend-net:
   s3-net:

@@ -5,8 +5,8 @@ export interface AudioConfig {
   s3_audio_key: string;
 }
 
-export interface DevicePayload {
-  device_id: string;
+export interface AudioStreamerPayload {
+  streamer_id: string;
   audio_config?: AudioConfig;
 }
 

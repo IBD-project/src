@@ -1,38 +1,27 @@
 import React from 'react';
-import { Users, Cpu, Radio, ShieldCheck } from 'lucide-react';
+import { Cpu, Radio, ShieldCheck } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 
 export interface MetricsGridProps {
-  totalUsers: number;
-  totalDevices: number;
+  totalStreamers: number;
   runningContainers: number;
   isOrchestratorOnline: boolean | null;
 }
 
 export const MetricsGrid: React.FC<MetricsGridProps> = ({
-  totalUsers,
-  totalDevices,
+  totalStreamers,
   runningContainers,
   isOrchestratorOnline,
 }) => {
   return (
     <div className="metrics-grid">
-      <Card highlight="cyan">
-        <div className="metric-header">
-          <span>Total Users</span>
-          <Users size={16} color="var(--brand-cyan)" />
-        </div>
-        <div className="metric-value">{totalUsers}</div>
-        <div className="metric-footer">Stream Relay Account Tenants</div>
-      </Card>
-
       <Card highlight="violet">
         <div className="metric-header">
-          <span>Registered Devices</span>
+          <span>Registered Audio Streamers</span>
           <Cpu size={16} color="var(--brand-violet)" />
         </div>
-        <div className="metric-value">{totalDevices}</div>
-        <div className="metric-footer">Hardware Provisioning Records</div>
+        <div className="metric-value">{totalStreamers}</div>
+        <div className="metric-footer">Audio Streamer Provisioning Records</div>
       </Card>
 
       <Card highlight="green">
@@ -43,7 +32,7 @@ export const MetricsGrid: React.FC<MetricsGridProps> = ({
         <div className="metric-value" style={{ color: 'var(--status-active)' }}>
           {runningContainers}
         </div>
-        <div className="metric-footer">Active Simulated IoT Devices</div>
+        <div className="metric-footer">Active Simulated Audio Streamers</div>
       </Card>
 
       <Card highlight="amber">
@@ -60,9 +49,8 @@ export const MetricsGrid: React.FC<MetricsGridProps> = ({
         >
           {isOrchestratorOnline === null ? 'Checking...' : isOrchestratorOnline ? 'ONLINE' : 'UNREACHABLE'}
         </div>
-        <div className="metric-footer">Docker Simulated IoT Devices</div>
+        <div className="metric-footer">Docker Simulated Audio Streamers</div>
       </Card>
     </div>
   );
 };
-

@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { DevicePayload, OrchestratorSettings } from './types';
+import { AudioStreamerPayload, OrchestratorSettings } from './types';
 import { orchestratorApi } from './api';
 import { useModals } from '../../context/ModalContext';
 
 export function useOrchestrator() {
-  const [runningDeviceIds, setRunningDeviceIds] = useState<Set<string>>(new Set());
+  const [runningStreamerIds, setRunningStreamerIds] = useState<Set<string>>(new Set());
   const [settings, setSettings] = useState<OrchestratorSettings>({
     allowed_sample_rates: [8000, 12000, 16000, 24000, 48000],
     allowed_channels: [1, 2],
@@ -18,8 +18,8 @@ export function useOrchestrator() {
   const fetchRunningStreamers = useCallback(async () => {
     setIsLoading(true);
     try {
-      const ids = await orchestratorApi.getRunningDevices();
-      setRunningDeviceIds(new Set(ids));
+      const ids = await orchestratorApi.getRunningStreamers();
+      setRunningStreamerIds(new Set(ids));
       setIsHealthy(true);
     } catch (err) {
       setIsHealthy(false);
@@ -40,18 +40,18 @@ export function useOrchestrator() {
     }
   }, []);
 
-  const startStreamer = async (payload: DevicePayload): Promise<boolean> => {
+  const startStreamer = async (payload: AudioStreamerPayload): Promise<boolean> => {
     setIsActionLoading(true);
     try {
       await orchestratorApi.startStreamer(payload);
-      setRunningDeviceIds((prev) => new Set([...prev, payload.device_id]));
+      setRunningStreamerIds((prev) => new Set([...prev, payload.streamer_id]));
 
       const configSummary = payload.audio_config
         ? `\nConfig: ${payload.audio_config.sample_rate}Hz, ${payload.audio_config.num_channels}ch, ${payload.audio_config.chunk_seconds}s chunk.`
         : '';
 
       showMessage(
-        `Streamer container started for device ${payload.device_id.slice(0, 8)}...${configSummary}`,
+        `Streamer container started for audio streamer ${payload.streamer_id.slice(0, 8)}...${configSummary}`,
         'Streamer Started',
         'success'
       );
@@ -64,17 +64,17 @@ export function useOrchestrator() {
     }
   };
 
-  const stopStreamer = async (deviceId: string): Promise<boolean> => {
+  const stopStreamer = async (streamerId: string): Promise<boolean> => {
     setIsActionLoading(true);
     try {
-      await orchestratorApi.stopStreamer(deviceId);
-      setRunningDeviceIds((prev) => {
+      await orchestratorApi.stopStreamer(streamerId);
+      setRunningStreamerIds((prev) => {
         const next = new Set(prev);
-        next.delete(deviceId);
+        next.delete(streamerId);
         return next;
       });
       showMessage(
-        `Streamer service stopped for device ${deviceId.slice(0, 8)}...`,
+        `Streamer service stopped for audio streamer ${streamerId.slice(0, 8)}...`,
         'Streamer Stopped',
         'info'
       );
@@ -91,7 +91,7 @@ export function useOrchestrator() {
     setIsActionLoading(true);
     try {
       await orchestratorApi.stopAllStreamers();
-      setRunningDeviceIds(new Set());
+      setRunningStreamerIds(new Set());
       showMessage(
         'All running streamer containers have been stopped.',
         'Emergency Stop Executed',
@@ -112,7 +112,7 @@ export function useOrchestrator() {
   }, [fetchRunningStreamers, fetchSettings]);
 
   return {
-    runningDeviceIds,
+    runningStreamerIds,
     settings,
     isLoading,
     isActionLoading,

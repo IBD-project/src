@@ -1,5 +1,5 @@
 import React from 'react';
-import { Radio, UserPlus, Plus } from 'lucide-react';
+import { Radio, Plus } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { BatchControls } from '../../orchestrator/components/BatchControls';
 
@@ -7,8 +7,7 @@ export interface HeaderProps {
   runningCount: number;
   onStopAll: () => Promise<boolean>;
   onRefresh: () => void;
-  onOpenCreateUser: () => void;
-  onOpenRegisterDevice: () => void;
+  onOpenRegisterStreamer: () => void;
   isLoading: boolean;
   isActionLoading: boolean;
 }
@@ -17,8 +16,7 @@ export const Header: React.FC<HeaderProps> = ({
   runningCount,
   onStopAll,
   onRefresh,
-  onOpenCreateUser,
-  onOpenRegisterDevice,
+  onOpenRegisterStreamer,
   isLoading,
   isActionLoading,
 }) => {
@@ -27,7 +25,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="topbar-left">
         <h1 className="page-title">
           <Radio size={20} color="var(--brand-cyan)" />
-          <span>Audio IoT Streamer Simulator Console</span>
+          <span>Audio Streamer Simulator Console</span>
         </h1>
       </div>
 
@@ -42,24 +40,14 @@ export const Header: React.FC<HeaderProps> = ({
         />
 
         <Button
-          variant="secondary"
-          size="sm"
-          onClick={onOpenCreateUser}
-          leftIcon={<UserPlus size={14} />}
-        >
-          Create User
-        </Button>
-
-        <Button
           variant="primary"
           size="sm"
-          onClick={onOpenRegisterDevice}
+          onClick={onOpenRegisterStreamer}
           leftIcon={<Plus size={14} />}
         >
-          Register Device
+          Register Audio Streamer
         </Button>
       </div>
     </header>
   );
 };
-

@@ -1,0 +1,18 @@
+[package]
+name = "audio-disk-saver"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+aws-config = "1.13.3"
+aws-sdk-s3 = "1.161.0"
+axum = "0.8.9"
+bytes = "1.12.2"
+matroska-demuxer = "0.8.1"
+rdkafka = { version = "0.40.0", features = ["cmake-build"] }
+sea-orm = { version = "2.0.4", features = ["sqlx-postgres", "runtime-tokio-rustls", "macros"] }
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+uuid = "1.29.3"

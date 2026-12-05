@@ -1,7 +1,7 @@
 import { request } from '../../services/httpClient';
 import { normalizePage, normalizePageSize } from '../../services/pagination';
 import {
-  DevicePayload,
+  AudioStreamerPayload,
   OrchestratorSettings,
   HealthCheckResponse,
   AudioListResponse,
@@ -16,27 +16,31 @@ export const orchestratorApi = {
     });
   },
 
-  async getDeviceAudioConfig(deviceId: string): Promise<AudioConfig> {
-    return request<AudioConfig>('/api/orchestrator', `/devices/${encodeURIComponent(deviceId)}/config`, {
+  async getAudioStreamerAudioConfig(streamerId: string): Promise<AudioConfig> {
+    return request<AudioConfig>('/api/orchestrator', `/audio-streamers/${encodeURIComponent(streamerId)}/config`, {
       method: 'GET',
-      errorContextTitle: 'Failed to fetch device audio config',
+      errorContextTitle: 'Failed to fetch audio streamer audio config',
     });
   },
 
-  async getRunningDevices(): Promise<string[]> {
-    const raw = await request<unknown>('/api/orchestrator', '/devices', {
+  async getRunningStreamers(): Promise<string[]> {
+    const raw = await request<unknown>('/api/orchestrator', '/audio-streamers', {
       method: 'GET',
       errorContextTitle: 'Failed to fetch running streamer services',
     });
 
     if (Array.isArray(raw)) {
-      return raw.map((item) => (typeof item === 'string' ? item : String(item?.id || item?.device_id || '')));
+      return raw.map((item) =>
+        typeof item === 'string'
+          ? item
+          : String(item?.id || item?.streamer_id || item?.audio_streamer_id || '')
+      );
     }
     return [];
   },
 
-  async startStreamer(payload: DevicePayload): Promise<unknown> {
-    return request<unknown>('/api/orchestrator', '/devices', {
+  async startStreamer(payload: AudioStreamerPayload): Promise<unknown> {
+    return request<unknown>('/api/orchestrator', '/audio-streamers', {
       method: 'POST',
       body: JSON.stringify(payload),
       errorContextTitle: 'Failed to start streamer container',
@@ -56,22 +60,22 @@ export const orchestratorApi = {
     });
   },
 
-  async stopStreamer(deviceId: string): Promise<unknown> {
-    return request<unknown>('/api/orchestrator', `/devices/${encodeURIComponent(deviceId)}`, {
+  async stopStreamer(streamerId: string): Promise<unknown> {
+    return request<unknown>('/api/orchestrator', `/audio-streamers/${encodeURIComponent(streamerId)}`, {
       method: 'DELETE',
-      errorContextTitle: `Failed to stop streamer service (${deviceId})`,
+      errorContextTitle: `Failed to stop streamer service (${streamerId})`,
     });
   },
 
   async stopAllStreamers(): Promise<unknown> {
-    return request<unknown>('/api/orchestrator', '/devices', {
+    return request<unknown>('/api/orchestrator', '/audio-streamers', {
       method: 'DELETE',
       errorContextTitle: 'Failed to stop all streamer services',
     });
   },
 
   async getRunningCount(): Promise<number> {
-    const raw = await request<unknown>('/api/orchestrator', '/devices/num', {
+    const raw = await request<unknown>('/api/orchestrator', '/audio-streamers/num', {
       method: 'GET',
       errorContextTitle: 'Failed to fetch running streamers count',
     });

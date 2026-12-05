@@ -1,13 +1,14 @@
 use bollard::Docker;
-use redis::aio::ConnectionManager as RedisConnection;
+use sea_orm::DatabaseConnection;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::utils::{docker_utils, redis_utils, s3_utils};
+use crate::utils::{db_utils, docker_utils, s3_utils};
 use serde::Serialize;
 use serde_repr::{Deserialize_repr, Serialize_repr};
 use std::env;
+use std::sync::LazyLock;
 
 use axum::Router;
 use reqwest::Client;
@@ -17,22 +18,33 @@ use utoipa::{OpenApi, ToResponse, ToSchema};
 use utoipa_swagger_ui::{Config, SwaggerUi};
 
 pub mod endpoints;
+pub mod entities;
+pub mod migrations;
 pub mod utils;
 
-pub const API_PORT: u16 = 8000;
 
-const ENV_REDIS_URL: &str = "REDIS_URL";
+const ENV_DATABASE_URL: &str = "DATABASE_URL";
 const ENV_STREAMER_DCKR_IMG_NAME: &str = "STREAMER_DCKR_IMG_NAME";
 const ENV_STREAMER_DCKR_CONTAINER_PREFIX: &str = "STREAMER_DCKR_CONTAINER_PREFIX";
 const ENV_STREAMER_DCKR_SVC_PREFIX: &str = "STREAMER_DCKR_SVC_PREFIX";
-const ENV_ENC_KEYS_API_URL: &str = "ENC_KEYS_API_URL";
 const ENV_AUDIO_GATEWAY_URL: &str = "AUDIO_GATEWAY_URL";
 
+const DEFAULT_API_PORT: &str = "8080";
+const ENV_API_PORT: &str = "API_PORT";
 const ENV_S3_USER: &str = "S3_ADMIN_USER";
 const ENV_S3_PASSWORD: &str = "S3_ADMIN_PASSWORD";
 const ENV_S3_ENDPOINT_URL: &str = "S3_ENDPOINT_URL";
 const ENV_S3_REGION: &str = "S3_REGION";
 const ENV_S3_AUDIO_BUCKET: &str = "S3_AUDIO_BUCKET";
+
+pub static API_PORT: LazyLock<u16> = LazyLock::new(|| {
+    std::env::var(ENV_API_PORT)
+        .unwrap_or_else(|_| DEFAULT_API_PORT.to_string())
+        .parse()
+        .expect("API PORT must be a valid port number")
+});
+
+
 
 
 pub type NumChannelsType = u8;
@@ -131,7 +143,7 @@ impl S3Config {
 }
 
 pub struct AppState {
-    pub redis_conn: RedisConnection,
+    pub db: DatabaseConnection,
     pub docker: Docker,
     pub http_client: Client,
 
@@ -141,10 +153,8 @@ pub struct AppState {
     pub streamer_dckr_img_name: String,
     pub streamer_dckr_container_prefix: String,
 
-    pub enc_keys_api_url: String,
     pub audio_gateway_url: String,
 
-    pub enc_keys_api_health: AtomicBool,
     pub audio_gateway_health: AtomicBool,
 }
 
@@ -166,7 +176,7 @@ async fn start_web_server(state: Arc<AppState>) {
         .merge(endpoints::app_router())
         .with_state(state);
 
-    let addr = SocketAddr::from(([0, 0, 0, 0], API_PORT));
+    let addr = SocketAddr::from(([0, 0, 0, 0], *API_PORT));
     let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
     tracing::info!("Webserver running on {}", addr);
 
@@ -195,13 +205,6 @@ async fn health_check_worker(state: Arc<AppState>) {
         "Health check endpoint: {}",
         format!(
             "{}/health/check",
-            state.enc_keys_api_url.trim_end_matches('/')
-        )
-    );
-    log::info!(
-        "Health check endpoint: {}",
-        format!(
-            "{}/health/check",
             state.audio_gateway_url.trim_end_matches('/')
         )
     );
@@ -209,21 +212,12 @@ async fn health_check_worker(state: Arc<AppState>) {
     loop {
         interval.tick().await;
 
-        let enc_keys_ok = check_endpoint(&state.http_client, &state.enc_keys_api_url).await;
-        state
-            .enc_keys_api_health
-            .store(enc_keys_ok, Ordering::Relaxed);
-
         let gateway_ok = check_endpoint(&state.http_client, &state.audio_gateway_url).await;
         state
             .audio_gateway_health
             .store(gateway_ok, Ordering::Relaxed);
 
-        log::info!(
-            "Health tick: enc_keys={}, gateway={}",
-            enc_keys_ok,
-            gateway_ok
-        );
+        log::info!("Health tick: gateway={}", gateway_ok);
     }
 }
 
@@ -236,7 +230,9 @@ async fn main() {
         )
         .init();
 
-    let redis_conn: RedisConnection = redis_utils::connect_redis(&get_env_var(ENV_REDIS_URL)).await;
+
+
+    let db: DatabaseConnection = db_utils::connect_and_migrate(&get_env_var(ENV_DATABASE_URL)).await;
     let docker = docker_utils::connect_docker().await;
 
     let s3_config = S3Config::load_env();
@@ -256,7 +252,7 @@ async fn main() {
 
 
     let state = Arc::new(AppState {
-        redis_conn,
+        db,
         docker,
         http_client: client,
         s3_client,
@@ -266,10 +262,8 @@ async fn main() {
         streamer_dckr_container_prefix: env::var(ENV_STREAMER_DCKR_CONTAINER_PREFIX)
             .or_else(|_| env::var(ENV_STREAMER_DCKR_SVC_PREFIX))
             .expect(&format!("Neither {} nor {} environment variable is set", ENV_STREAMER_DCKR_CONTAINER_PREFIX, ENV_STREAMER_DCKR_SVC_PREFIX)),
-        enc_keys_api_url: get_env_var(ENV_ENC_KEYS_API_URL),
         audio_gateway_url: get_env_var(ENV_AUDIO_GATEWAY_URL),
 
-        enc_keys_api_health: AtomicBool::new(false),
         audio_gateway_health: AtomicBool::new(false),
     });
 

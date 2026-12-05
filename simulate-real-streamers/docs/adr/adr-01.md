@@ -1,7 +1,7 @@
 # ADR-001: Unified launch endpoint for Docker Swarm services with one-time configuration
 
 ## Status
-Accepted
+Accepted. Storage backend (Redis) superseded by [ADR-003](adr-03.md)
 
 ## Date
 <YYYY-MM-DD>

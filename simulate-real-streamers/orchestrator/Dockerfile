@@ -20,6 +20,7 @@ WORKDIR /app
 FROM chef AS planner
 
 COPY Cargo.toml Cargo.lock ./
+COPY migrations ./migrations
 COPY src ./src
 
 RUN cargo chef prepare --recipe-path recipe.json
@@ -37,6 +38,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 
 # 4. FINAL BUILD
 COPY Cargo.toml Cargo.lock ./
+COPY migrations ./migrations
 COPY src ./src
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \

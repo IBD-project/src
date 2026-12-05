@@ -1,51 +1,47 @@
 import React, { useState, useEffect } from 'react';
-import { Radio, Users, Cpu, Layers, Key, Volume2, HardDrive } from 'lucide-react';
+import { Radio, Cpu, Layers, Volume2, HardDrive } from 'lucide-react';
 
 export interface SidebarProps {
   runningCount: number;
-  totalUsers: number;
-  totalDevices: number;
-  activeTab: 'devices' | 'users' | 'audio';
-  onTabChange: (tab: 'devices' | 'users' | 'audio') => void;
+  totalStreamers: number;
+  activeTab: 'streamers' | 'audio';
+  onTabChange: (tab: 'streamers' | 'audio') => void;
   audioCount?: number;
 }
 
-// GET /health/check/stream-relay: status flags of the services the orchestrator monitors
-interface StreamRelayHealthResponse {
-  enc_keys_api_ok: boolean;
+// GET /health/check/stream-analyzer: status flags of the services the orchestrator monitors
+interface StreamAnalyzerHealthResponse {
   audio_gateway_ok: boolean;
   message: string;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   runningCount,
-  totalUsers,
-  totalDevices,
+  totalStreamers,
   activeTab,
   onTabChange,
   audioCount,
 }) => {
-  const [relayStatus, setRelayStatus] = useState<'online' | 'offline'>('online');
+  const [analyzerStatus, setAnalyzerStatus] = useState<'online' | 'offline'>('online');
   const [orchestratorStatus, setOrchestratorStatus] = useState<'online' | 'offline'>('online');
-  const [encKeysStatus, setEncKeysStatus] = useState<'online' | 'offline'>('offline');
   const [audioGatewayStatus, setAudioGatewayStatus] = useState<'online' | 'offline'>('offline');
 
   useEffect(() => {
     let isMounted = true;
 
     const checkHealth = async () => {
-      // 1. Stream Relay backend check
+      // 1. Stream Analyzer backend check
       try {
         const ctrl = new AbortController();
         const timeout = setTimeout(() => ctrl.abort(), 3500);
-        const res = await fetch('/api/relay/health', { signal: ctrl.signal });
+        const res = await fetch('/api/analyzer/health', { signal: ctrl.signal });
         clearTimeout(timeout);
         if (isMounted) {
-          setRelayStatus(res.ok || (res.status > 0 && res.status < 500) ? 'online' : 'offline');
+          setAnalyzerStatus(res.ok || (res.status > 0 && res.status < 500) ? 'online' : 'offline');
         }
       } catch {
         if (isMounted) {
-          setRelayStatus('offline');
+          setAnalyzerStatus('offline');
         }
       }
 
@@ -64,20 +60,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
         }
       }
 
-      // 3. Services monitored by the orchestrator (enc keys API, audio gateway)
+      // 3. Services monitored by the orchestrator (audio gateway)
       try {
         const ctrl = new AbortController();
         const timeout = setTimeout(() => ctrl.abort(), 3500);
-        const res = await fetch('/api/orchestrator/health/check/stream-relay', { signal: ctrl.signal });
+        const res = await fetch('/api/orchestrator/health/check/stream-analyzer', { signal: ctrl.signal });
         clearTimeout(timeout);
-        const data: StreamRelayHealthResponse | null = res.ok ? await res.json().catch(() => null) : null;
+        const data: StreamAnalyzerHealthResponse | null = res.ok ? await res.json().catch(() => null) : null;
         if (isMounted) {
-          setEncKeysStatus(data?.enc_keys_api_ok ? 'online' : 'offline');
           setAudioGatewayStatus(data?.audio_gateway_ok ? 'online' : 'offline');
         }
       } catch {
         if (isMounted) {
-          setEncKeysStatus('offline');
           setAudioGatewayStatus('offline');
         }
       }
@@ -100,7 +94,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
         <div className="brand-text">
           <span className="brand-title">STREAMER LAB</span>
-          <span className="brand-subtitle">IoT Audio Sentry</span>
+          <span className="brand-subtitle">Audio Streamers</span>
         </div>
       </div>
 
@@ -109,22 +103,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <button
           type="button"
-          className={`nav-link-btn ${activeTab === 'devices' ? 'active' : ''}`}
-          onClick={() => onTabChange('devices')}
+          className={`nav-link-btn ${activeTab === 'streamers' ? 'active' : ''}`}
+          onClick={() => onTabChange('streamers')}
         >
           <Layers size={16} />
-          <span>Device Matrix</span>
+          <span>Audio Streamers</span>
           <span className="nav-badge active-count">{runningCount} Running</span>
-        </button>
-
-        <button
-          type="button"
-          className={`nav-link-btn ${activeTab === 'users' ? 'active' : ''}`}
-          onClick={() => onTabChange('users')}
-        >
-          <Users size={16} />
-          <span>Users Directory</span>
-          <span className="nav-badge">{totalUsers}</span>
         </button>
 
         <button
@@ -144,7 +128,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div style={{ padding: '8px 12px', fontSize: '11px', color: 'var(--text-muted)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
             <Cpu size={12} color="var(--brand-cyan)" />
-            <span>Devices Provisioned: {totalDevices}</span>
+            <span>Audio Streamers: {totalStreamers}</span>
           </div>
         </div>
 
@@ -153,7 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '0 4px' }}>
-          {/* Stream Relay backend */}
+          {/* Stream Analyzer backend */}
           <div
             style={{
               padding: '8px 10px',
@@ -180,7 +164,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <polyline points="8 6 2 12 8 18" />
                 </svg>
                 <span
-                  title="Stream Relay backend"
+                  title="Stream Analyzer backend"
                   style={{
                     fontWeight: 500,
                     fontSize: '11px',
@@ -190,7 +174,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     textOverflow: 'ellipsis',
                   }}
                 >
-                  Stream Relay backend
+                  Stream Analyzer backend
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
@@ -199,8 +183,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     width: '6px',
                     height: '6px',
                     borderRadius: '50%',
-                    backgroundColor: relayStatus === 'online' ? '#10B981' : '#EF4444',
-                    boxShadow: relayStatus === 'online' ? '0 0 6px rgba(16, 185, 129, 0.7)' : '0 0 6px rgba(239, 68, 68, 0.7)',
+                    backgroundColor: analyzerStatus === 'online' ? '#10B981' : '#EF4444',
+                    boxShadow: analyzerStatus === 'online' ? '0 0 6px rgba(16, 185, 129, 0.7)' : '0 0 6px rgba(239, 68, 68, 0.7)',
                     flexShrink: 0,
                   }}
                 />
@@ -208,10 +192,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   style={{
                     fontSize: '10px',
                     fontWeight: 600,
-                    color: relayStatus === 'online' ? '#10B981' : '#EF4444',
+                    color: analyzerStatus === 'online' ? '#10B981' : '#EF4444',
                   }}
                 >
-                  {relayStatus === 'online' ? 'Online' : 'Offline'}
+                  {analyzerStatus === 'online' ? 'Online' : 'Offline'}
                 </span>
               </div>
             </div>
@@ -310,73 +294,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           </div>
 
-          {/* Encryption Keys API */}
-          <div
-            style={{
-              padding: '8px 10px',
-              borderRadius: 'var(--radius-sm)',
-              backgroundColor: 'var(--bg-surface-elevated)',
-              border: '1px solid var(--border-subtle)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                <Key size={14} style={{ flexShrink: 0, opacity: 0.8 }} />
-                <span
-                  title="Encryption Keys API"
-                  style={{
-                    fontWeight: 500,
-                    fontSize: '11px',
-                    color: 'var(--text-secondary)',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  Enc Keys API
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
-                <span
-                  style={{
-                    width: '6px',
-                    height: '6px',
-                    borderRadius: '50%',
-                    backgroundColor: encKeysStatus === 'online' ? '#10B981' : '#EF4444',
-                    boxShadow: encKeysStatus === 'online' ? '0 0 6px rgba(16, 185, 129, 0.7)' : '0 0 6px rgba(239, 68, 68, 0.7)',
-                    flexShrink: 0,
-                  }}
-                />
-                <span
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 600,
-                    color: encKeysStatus === 'online' ? '#10B981' : '#EF4444',
-                  }}
-                >
-                  {encKeysStatus === 'online' ? 'Online' : 'Offline'}
-                </span>
-              </div>
-            </div>
-
-            <div style={{ paddingLeft: '22px', display: 'flex', alignItems: 'center' }}>
-              <span
-                className="nav-badge"
-                style={{
-                  color: '#A855F7',
-                  fontSize: '9px',
-                  padding: '1px 5px',
-                  fontFamily: 'var(--font-mono, monospace)',
-                }}
-              >
-                :7070
-              </span>
-            </div>
-          </div>
-
           {/* Audio Gateway */}
           <div
             style={{
@@ -453,7 +370,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span className="status-dot-indicator" />
           </div>
           <div className="api-status-row" style={{ color: 'var(--text-muted)', fontSize: '10px', fontFamily: 'var(--font-mono)' }}>
-            <span>Relay + Swarm</span>
+            <span>Analyzer + Swarm</span>
             <span>CRUD Mode</span>
           </div>
         </div>

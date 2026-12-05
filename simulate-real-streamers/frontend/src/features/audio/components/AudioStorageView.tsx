@@ -179,7 +179,7 @@ export const AudioStorageView: React.FC<AudioStorageViewProps> = ({ onCountChang
             <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: '4px', maxWidth: '380px', textAlign: 'center' }}>
               {searchQuery
                 ? `No audio file matches query "${searchQuery}". Clear the search query to see all audio files.`
-                : 'Upload audio files to make them available for simulated audio streaming devices.'}
+                : 'Upload audio files to make them available for simulated audio streamers.'}
             </p>
 
             {searchQuery ? (

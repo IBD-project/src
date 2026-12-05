@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1280">
+  <title>Sound Analysis · Admin</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ Sidebar ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4M21 12h0" />
+      </svg>
+      <div>
+        <strong>Sound Analysis</strong>
+        <small>Admin console</small>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-view="streams">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/></svg>
+        Live streams
+        <span class="nav-count" id="nav-live-count">0</span>
+      </button>
+      <button class="nav-item" data-view="batch">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+        Batch analysis
+      </button>
+      <button class="nav-item" data-view="library">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v14h-4zM16 6l3.5-1 3 13-3.5 1z"/></svg>
+        Reference library
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <span class="badge warn">Mock data</span>
+      <p>No backend connected. All streams, analyses and sounds are generated in the browser.</p>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- ============ View: Live streams + DVR ============ -->
+    <section class="view active" id="view-streams">
+      <header class="view-head">
+        <div>
+          <h1>Live streams</h1>
+          <p class="muted">Streamers push audio chunks over WebSocket. Viewers get HLS in 6&nbsp;s segments.</p>
+        </div>
+        <div class="head-stats">
+          <div class="stat-mini"><b id="stat-live">0</b><small>live</small></div>
+          <div class="stat-mini"><b id="stat-offline">0</b><small>offline</small></div>
+          <div class="stat-mini"><b>6 s</b><small>HLS segment</small></div>
+          <div class="stat-mini"><b>24 h</b><small>DVR window (mock)</small></div>
+        </div>
+      </header>
+
+      <div class="streams-layout">
+        <div class="card stream-list-card">
+          <div class="card-head">
+            <h2>Streamers</h2>
+            <input id="stream-search" class="input small" type="search" placeholder="Filter by name or id…">
+          </div>
+          <ul id="stream-list" class="stream-list"></ul>
+        </div>
+
+        <div class="dvr">
+          <div class="card player">
+            <div class="player-top">
+              <div>
+                <h2 id="dvr-title">—</h2>
+                <p id="dvr-meta" class="muted"></p>
+              </div>
+              <span id="dvr-status" class="badge"></span>
+            </div>
+
+            <div class="transport">
+              <button id="btn-back" class="btn" title="Back 30 seconds">−30 s</button>
+              <button id="btn-play" class="btn primary play" title="Play / pause" aria-label="Play or pause">
+                <svg class="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>
+                <svg class="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+              </button>
+              <button id="btn-fwd" class="btn" title="Forward 30 seconds">+30 s</button>
+
+              <div class="clock">
+                <div id="cursor-time" class="clock-time">--:--:--</div>
+                <div id="cursor-sub" class="clock-sub muted"></div>
+              </div>
+
+              <button id="btn-live" class="btn live-btn" title="Jump to live edge"><span class="live-dot"></span>LIVE</button>
+
+              <div class="spacer"></div>
+
+              <div class="goto">
+                <label class="field-inline">
+                  <span>Go to date</span>
+                  <input id="goto-input" class="input" type="datetime-local" step="1">
+                </label>
+                <button id="btn-goto" class="btn">Place cursor</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Signal energy per 6 s segment <span class="muted thin">(RMS, normalised 0–1)</span></h2>
+              <div class="toolbar">
+                <button id="pan-left" class="btn small" title="Pan left">◀</button>
+                <div class="seg-control" id="window-control">
+                  <button data-min="10">10 min</button>
+                  <button data-min="30" class="active">30 min</button>
+                  <button data-min="60">1 h</button>
+                  <button data-min="180">3 h</button>
+                  <button data-min="720">12 h</button>
+                </div>
+                <button id="pan-right" class="btn small" title="Pan right">▶</button>
+              </div>
+            </div>
+            <div class="histogram-wrap" id="histogram-wrap">
+              <canvas id="histogram"></canvas>
+              <div id="hist-tip" class="tooltip" hidden></div>
+            </div>
+            <div class="legend">
+              <span><i class="sw sw-bar"></i>Before cursor</span>
+              <span><i class="sw sw-bar-dim"></i>After cursor</span>
+              <span><i class="sw sw-cursor"></i>Cursor</span>
+              <span><i class="sw sw-gap"></i>No recording</span>
+              <span><i class="sw sw-edge"></i>Live edge</span>
+              <span class="muted hint">Click a bar to place the cursor. When zoomed out, each bar shows the peak of the segments it groups.</span>
+            </div>
+          </div>
+
+          <div class="info-grid">
+            <div class="card info">
+              <small>Segment at cursor</small>
+              <b id="info-seg">—</b>
+              <span id="info-seg-range" class="muted"></span>
+            </div>
+            <div class="card info">
+              <small>RMS energy</small>
+              <b id="info-energy">—</b>
+              <span id="info-energy-db" class="muted"></span>
+            </div>
+            <div class="card info">
+              <small>1-minute storage chunk</small>
+              <b id="info-chunk">—</b>
+              <span class="muted">Written to MinIO by the disk saver</span>
+            </div>
+            <div class="card info">
+              <small>Visible window</small>
+              <b id="info-window">—</b>
+              <span id="info-window-sub" class="muted"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ View: Batch analysis ============ -->
+    <section class="view" id="view-batch">
+      <header class="view-head">
+        <div>
+          <h1>Batch analysis</h1>
+          <p class="muted">Upload an audio file via HTTP POST. The server returns frequency, amplitude, spectrum and energy.</p>
+        </div>
+      </header>
+
+      <div class="batch-layout">
+        <div class="col">
+          <div class="card">
+            <div class="card-head"><h2>Audio file</h2></div>
+            <label class="dropzone" id="batch-drop">
+              <input type="file" id="batch-file" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a,.aac" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+              <b>Drop an audio file here</b>
+              <span class="muted">or click to browse · wav, mp3, flac, ogg, m4a</span>
+            </label>
+
+            <div id="batch-file-info" class="file-info" hidden>
+              <div class="kv"><span>Name</span><b id="bf-name"></b></div>
+              <div class="kv"><span>Size</span><b id="bf-size"></b></div>
+              <div class="kv"><span>Type</span><b id="bf-type"></b></div>
+              <div class="kv"><span>Duration</span><b id="bf-dur"></b></div>
+              <audio id="bf-audio" controls></audio>
+            </div>
+
+            <div class="request-line">
+              <code><span class="method">POST</span> /api/batch/analyze</code>
+              <span class="muted">placeholder endpoint</span>
+            </div>
+            <button id="batch-analyze" class="btn primary block" disabled>Analyze</button>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>Recent requests</h2><span class="muted small-text">this session</span></div>
+            <table class="table compact">
+              <thead><tr><th>Time</th><th>File</th><th>Frames</th><th>Status</th></tr></thead>
+              <tbody id="batch-history"><tr class="empty"><td colspan="4">No requests yet</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="col">
+          <div id="batch-empty" class="card empty-state">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4"/></svg>
+            <b>No analysis yet</b>
+            <span class="muted">Pick a file and press Analyze. The response is shown here.</span>
+          </div>
+
+          <div id="batch-results" hidden>
+            <div class="card response-meta">
+              <span class="badge ok">200 OK</span>
+              <span id="br-meta" class="muted"></span>
+            </div>
+
+            <div class="kpi-row">
+              <div class="card kpi"><small>Dominant frequency (median)</small><b id="br-freq">—</b></div>
+              <div class="card kpi"><small>Peak amplitude</small><b id="br-amp">—</b></div>
+              <div class="card kpi"><small>Mean signal energy</small><b id="br-energy">—</b></div>
+              <div class="card kpi"><small>Frames</small><b id="br-frames">—</b></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Energy per frame</h2>
+                <span class="muted small-text">click a bar to inspect its spectrum</span>
+              </div>
+              <div class="chart-wrap"><canvas id="br-energy-chart" class="chart clickable"></canvas></div>
+              <div class="axis-labels"><span id="br-t0">0 s</span><span id="br-t1"></span></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Frequency spectrum · <span id="br-frame-label">frame 0</span></h2>
+                <span id="br-frame-detail" class="muted small-text"></span>
+              </div>
+              <div class="chart-wrap"><canvas id="br-spectrum-chart" class="chart"></canvas></div>
+              <div class="axis-labels"><span>0 Hz</span><span id="br-nyquist"></span></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Raw response</h2>
+                <div class="toolbar">
+                  <button id="br-copy" class="btn small">Copy</button>
+                  <button id="br-download" class="btn small">Download .json</button>
+                </div>
+              </div>
+              <pre id="br-json" class="json"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ View: Reference library ============ -->
+    <section class="view" id="view-library">
+      <header class="view-head">
+        <div>
+          <h1>Reference library</h1>
+          <p class="muted">Sounds that incoming audio is classified against: public datasets plus custom uploads.</p>
+        </div>
+      </header>
+
+      <div class="kpi-row">
+        <div class="card kpi"><small>Reference sounds</small><b id="lib-total">0</b></div>
+        <div class="card kpi"><small>Categories</small><b id="lib-cats">0</b></div>
+        <div class="card kpi"><small>Custom sounds</small><b id="lib-custom">0</b></div>
+        <div class="card kpi"><small>Extracting features</small><b id="lib-processing">0</b></div>
+      </div>
+
+      <div class="library-layout">
+        <div class="card table-card">
+          <div class="card-head">
+            <h2>Sounds</h2>
+            <div class="toolbar">
+              <select id="lib-source" class="input small">
+                <option value="">All sources</option>
+                <option>ESC-50</option>
+                <option>UrbanSound8K</option>
+                <option>Custom</option>
+              </select>
+              <select id="lib-category" class="input small"><option value="">All categories</option></select>
+              <input id="lib-search" class="input small" type="search" placeholder="Search file name…">
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>File</th><th>Category</th><th>Source</th>
+                  <th class="num">Duration</th><th class="num">Rate</th>
+                  <th class="num" title="RMS energy">RMS</th><th class="num" title="Spectral centroid">Centroid</th><th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="lib-rows"></tbody>
+            </table>
+          </div>
+          <div class="table-foot muted" id="lib-foot"></div>
+        </div>
+
+        <div class="card upload-card">
+          <div class="card-head"><h2>Upload custom sounds</h2></div>
+
+          <div class="seg-control full" id="upload-mode">
+            <button data-mode="single" class="active">Single file</button>
+            <button data-mode="category">Whole category</button>
+          </div>
+          <p class="muted small-text" id="upload-mode-hint">One HTTP POST for one audio file.</p>
+
+          <form id="upload-form" novalidate>
+            <label class="field">
+              <span>Category</span>
+              <input id="upload-category" class="input" list="category-list" placeholder="e.g. compressor_hum" autocomplete="off">
+              <datalist id="category-list"></datalist>
+              <small class="muted">Pick an existing category or type a new one.</small>
+            </label>
+
+            <label class="field">
+              <span id="upload-file-label">Audio file</span>
+              <input id="upload-files" class="input file" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a,.aac">
+            </label>
+
+            <div id="upload-error" class="form-error" hidden></div>
+
+            <div class="request-line">
+              <code><span class="method">POST</span> /api/admin/reference-sounds</code>
+              <span class="muted">placeholder endpoint</span>
+            </div>
+            <button type="submit" class="btn primary block">Upload</button>
+          </form>
+
+          <div class="queue-head">
+            <h3>Upload queue</h3>
+            <button id="queue-clear" class="btn small ghost">Clear finished</button>
+          </div>
+          <ul id="upload-queue" class="queue"><li class="empty">Nothing uploaded yet</li></ul>
+          <p class="muted small-text">After upload, features are extracted and the sound is used for streams that start afterwards.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Sound detail drawer -->
+<div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+<aside id="drawer" class="drawer" hidden aria-label="Sound details">
+  <div class="drawer-head">
+    <div>
+      <h2 id="dr-name"></h2>
+      <p id="dr-sub" class="muted"></p>
+    </div>
+    <button id="dr-close" class="btn small ghost" aria-label="Close">✕</button>
+  </div>
+  <div class="drawer-body">
+    <h3>Metadata</h3>
+    <div id="dr-meta" class="kv-grid"></div>
+    <h3>Temporal &amp; spectral features <span class="muted thin">(examples)</span></h3>
+    <div id="dr-features" class="kv-grid"></div>
+    <h3>Frequency spectrum</h3>
+    <div class="chart-wrap"><canvas id="dr-spectrum" class="chart"></canvas></div>
+    <div class="axis-labels"><span>0 Hz</span><span id="dr-nyquist"></span></div>
+  </div>
+</aside>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

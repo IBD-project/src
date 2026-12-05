@@ -20,7 +20,7 @@ export class AppError extends Error {
 
 // Upstream services reverse-proxied by nginx (see nginx.conf)
 const PROXIED_SERVICES: { prefix: string; name: string }[] = [
-  { prefix: '/api/relay', name: 'Stream Relay API' },
+  { prefix: '/api/analyzer', name: 'Stream Analyzer API' },
   { prefix: '/api/orchestrator', name: 'Orchestrator API' },
 ];
 
@@ -74,7 +74,7 @@ export async function parseResponseError(
   try {
     const json = JSON.parse(rawBodyText);
 
-    // 1. Stream Relay API format: { "err": "string" }
+    // 1. Stream Analyzer API format: { "err": "string" }
     if (typeof json.err === 'string' && json.err.trim().length > 0) {
       return new AppError(
         contextTitle,

@@ -7,6 +7,39 @@ use webm::mux;
 
 use crate::OPUS_FRAME_MS;
 
+/// Length of an `OpusHead` header with channel mapping family 0 (mono or stereo, no mapping table).
+const OPUS_HEAD_LEN: usize = 19;
+
+/// Opus decoders always run at 48 kHz, so `OpusHead.pre_skip` is counted in 48 kHz samples.
+const OPUS_DECODE_SAMPLE_RATE: u32 = 48_000;
+
+/// Builds the `OpusHead` header (RFC 7845) stored in the WebM audio track's `CodecPrivate`.
+///
+/// Layout (little-endian): magic `OpusHead`, version 1, channel count, pre-skip (48 kHz samples),
+/// input sample rate, output gain 0, channel mapping family 0.
+pub fn build_opus_head(input_sample_rate: u32, num_channels: u16, pre_skip: u16) -> Vec<u8> {
+    let mut opus_head = Vec::with_capacity(OPUS_HEAD_LEN);
+    opus_head.extend_from_slice(b"OpusHead");
+    opus_head.push(1); // version
+    opus_head.push(num_channels as u8); // channel count
+    opus_head.extend_from_slice(&pre_skip.to_le_bytes());
+    opus_head.extend_from_slice(&input_sample_rate.to_le_bytes());
+    opus_head.extend_from_slice(&0i16.to_le_bytes()); // output gain (Q7.8 dB)
+    opus_head.push(0); // channel mapping family: mono/stereo
+    opus_head
+}
+
+/// Returns the encoder delay as `OpusHead.pre_skip`, converted from encoder-rate samples to
+/// 48 kHz samples.
+pub fn opus_pre_skip(opus_encoder: &OpusEncoder, sample_rate: u32) -> u16 {
+    let lookahead = opus_encoder
+        .lookahead()
+        .expect("Failed to query Opus encoder lookahead");
+    let pre_skip =
+        u64::from(lookahead) * u64::from(OPUS_DECODE_SAMPLE_RATE) / u64::from(sample_rate);
+    u16::try_from(pre_skip).expect("Opus pre-skip does not fit in u16")
+}
+
 pub fn create_opus_encoder(sample_rate: u32, num_channels: u16) -> OpusEncoder {
     let opus_sample_rate = match sample_rate {
         8000 => SampleRate::Hz8000,
@@ -126,6 +159,16 @@ pub fn encode_pcm_chunk_to_webm(
         Err(e) => panic!("Failed to add audio track: {:?}", e),
     };
 
+    let opus_head = build_opus_head(
+        sample_rate,
+        num_channels,
+        opus_pre_skip(opus_encoder, sample_rate),
+    );
+    let builder = match builder.set_codec_private(track, &opus_head) {
+        Ok(b) => b,
+        Err(e) => panic!("Failed to set OpusHead CodecPrivate: {:?}", e),
+    };
+
     let mut segment = builder.build();
     let mut opus_output_packet = vec![0u8; 1275];
 
@@ -188,6 +231,63 @@ pub fn yield_pcm_chunk(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_build_opus_head_layout() {
+        let opus_head = build_opus_head(8000, 2, 312);
+
+        assert_eq!(opus_head.len(), OPUS_HEAD_LEN);
+        assert_eq!(&opus_head[0..8], b"OpusHead");
+        assert_eq!(opus_head[8], 1, "version");
+        assert_eq!(opus_head[9], 2, "channel count");
+        assert_eq!(u16::from_le_bytes([opus_head[10], opus_head[11]]), 312, "pre-skip");
+        assert_eq!(
+            u32::from_le_bytes([opus_head[12], opus_head[13], opus_head[14], opus_head[15]]),
+            8000,
+            "input sample rate"
+        );
+        assert_eq!(i16::from_le_bytes([opus_head[16], opus_head[17]]), 0, "output gain");
+        assert_eq!(opus_head[18], 0, "channel mapping family");
+    }
+
+    #[test]
+    fn test_opus_pre_skip_is_scaled_to_48khz() {
+        for (sample_rate, num_channels) in [(8000, 1), (16000, 1), (48000, 2)] {
+            let opus_encoder = create_opus_encoder(sample_rate, num_channels);
+            let lookahead = opus_encoder.lookahead().unwrap();
+
+            let pre_skip = opus_pre_skip(&opus_encoder, sample_rate);
+
+            assert!(pre_skip > 0, "pre-skip must not be zero at {sample_rate} Hz");
+            assert_eq!(
+                u32::from(pre_skip),
+                lookahead * OPUS_DECODE_SAMPLE_RATE / sample_rate,
+                "pre-skip at {sample_rate} Hz"
+            );
+        }
+    }
+
+    #[test]
+    fn test_encoded_webm_contains_opus_head_codec_private() {
+        let sample_rate = 8000;
+        let num_channels = 1;
+        let mut opus_encoder = create_opus_encoder(sample_rate, num_channels);
+        let pcm_chunk = vec![0.1f32; sample_rate as usize];
+
+        let pre_skip = opus_pre_skip(&opus_encoder, sample_rate);
+        let expected_head = build_opus_head(sample_rate, num_channels, pre_skip);
+        let webm =
+            encode_pcm_chunk_to_webm(&pcm_chunk, sample_rate, num_channels, &mut opus_encoder);
+
+        // Matroska CodecPrivate element: ID 0x63A2, 1-byte EBML size (0x80 | 19), then payload.
+        let mut expected_element = vec![0x63, 0xA2, 0x80 | OPUS_HEAD_LEN as u8];
+        expected_element.extend_from_slice(&expected_head);
+        assert!(
+            webm.windows(expected_element.len())
+                .any(|w| w == expected_element.as_slice()),
+            "WebM output must contain CodecPrivate with the OpusHead header"
+        );
+    }
 
     #[test]
     fn test_linear_read_within_buffer_bounds() {

@@ -5,90 +5,83 @@
   - [Requirements](#requirements)
     - [Backend (orchestrator)](#backend-orchestrator)
     - [Frontend](#frontend)
-      - [Devices table](#devices-table)
+      - [Audio streamers table](#audio-streamers-table)
       - [Audio storage page](#audio-storage-page)
       - [Health check panel](#health-check-panel)
     - [Audio streamer](#audio-streamer)
   - [Acceptance criteria](#acceptance-criteria)
   - [Out of scope](#out-of-scope)
-  - [Future improvements](#future-improvements)
   - [Solution documentation](#solution-documentation)
     - [Service interaction diagram](#service-interaction-diagram)
     - [Create audio config](#create-audio-config)
-    - [Redis audio config](#redis-audio-config)
+    - [PostgreSQL audio config](#postgresql-audio-config)
     - [Circular buffer](#circular-buffer)
+  - [Bootstrap data](#bootstrap-data)
 
 ## Overview
 
-Design an admin dashboard for managing IoT devices simulated as docker containers.
+Design an admin dashboard for managing audio streamers simulated as docker containers.
 
 The platform is scalable and based on a microservices architecture:
 
 - backend (orchestrator): provides an API to interact with the Docker API
-- frontend: admin dashboard for interacting with Stream Relay and the orchestrator
-- redis: stores audio config metadata
+- frontend: admin dashboard for interacting with Stream Analyzer and the orchestrator
+- PostgreSQL: stores audio config metadata (schema provisioned by the orchestrator)
 - S3 storage: stores the actual audio files
 
-The platform interacts with an external Stream Relay stack.
+The platform interacts with an external Stream Analyzer stack.
 
 ## Requirements
 
 ### Backend (orchestrator)
 
-Simulated devices are created as docker containers named after the rule `<prefix>-<device UUID>`.
-The prefix is passed as an environment variable to the orchestrator service.
+Simulated audio streamers are created as docker containers named after the rule
+`<prefix>-<streamer UUID>`. The prefix is passed as an environment variable to the orchestrator
+service.
 
 Endpoints:
 
-| Method | Path                  | Description                                                              |
-|--------|-----------------------|--------------------------------------------------------------------------|
-| POST   | `/device`             | Takes a JSON audio config and launches a simulated device                |
-| DELETE | `/device`             | Equivalent of `docker rm -f <prefix>-<device UUID>`                      |
-| GET    | `/device/{id}/logs`   | Streams all container logs over SSE (no tail allowed)                    |
-| GET    | `/device/{id}/config` | Retrieves the device audio config from redis (no Stream Relay dependency) |
+| Method | Path                            | Description                                                                   |
+|--------|---------------------------------|-------------------------------------------------------------------------------|
+| POST   | `/audio-streamers`              | Takes a JSON audio config and launches a simulated audio streamer             |
+| DELETE | `/audio-streamers`              | Equivalent of `docker rm -f <prefix>-<streamer UUID>` across all streamers    |
+| DELETE | `/audio-streamers/{id}`         | Equivalent of `docker rm -f <prefix>-<streamer UUID>`                         |
+| GET    | `/audio-streamers/{id}/logs`    | Streams all container logs over SSE (no tail allowed)                         |
+| GET    | `/audio-streamers/{id}/config`  | Retrieves the audio streamer audio config from PostgreSQL (no Stream Analyzer dep.) |
 
 ### Frontend
 
 Features:
 
-- overlay modal to create a user in Stream Relay
-- overlay modal to create a device in Stream Relay
-- table of IoT devices simulated as docker containers (no dependency on Stream Relay)
+- overlay modal to register an audio streamer in Stream Analyzer
+- table of audio streamers simulated as docker containers (no dependency on Stream Analyzer)
 - upload to the internal audio file storage
-- terminal drawer to display device logs
+- terminal drawer to display audio streamer logs
 
-#### Devices table
+#### Audio streamers table
 
 Cards displayed above the table (MUST):
 
-- Total Users
-- Registered Devices
-- Running containers
-- Orchestrator status ("online"/"offline")
-
-Layout:
-
-- on the left side of the table, Stream Relay users are displayed as a list, with a button to
-  create a new user
-  - clicking an entry displays only the target user's devices
+- Registered Audio Streamers
+- Running Containers
+- Orchestrator Status ("online"/"offline")
 
 Columns:
 
-- device name & UUID
-- username + email
+- audio streamer name & UUID
 - status key & validity
-- audio profile (DON'T depend on Stream Relay: display the audio config from the internal Redis)
+- audio profile (DON'T depend on Stream Analyzer: display the audio config from the internal PostgreSQL)
 - container status
-- actions: "Logs", "Start"/"Stop"
+- actions: "Logs", "Launch"/"Stop"
 
 Filtering (done in the frontend, no backend queries):
 
 - search bar to query the table by name and UUID
-- filter by device status "active"/"pending"/"offline"/"revoked" (or all)
+- filter by audio streamer status "active"/"pending"/"offline"/"revoked" (or all)
 
 #### Audio storage page
 
-- MUST let the user select between a **paginated** "List" and "Grid" view
+- MUST let the operator select between a **paginated** "List" and "Grid" view
 - each entry MUST display its duration in "HH:MM:SS" and its human-readable size using the decimal
   system (e.g. 10 MB, 250 KB)
 - each entry MUST allow playing and downloading the audio file
@@ -98,39 +91,33 @@ Filtering (done in the frontend, no backend queries):
 Displays the health of the following services, including the ports they are hardcoded to run on:
 
 - orchestrator
-- external Stream Relay services: backend, enc keys API, audio gateway
+- external Stream Analyzer services: backend, audio gateway
 
 ### Audio streamer
 
 - MUST use a single audio file and play it in a continuous audio loop, repeating it over and over
   again with no padding
-- MUST spawn 2 threads:
-  1. checks in a loop if the key has expired and requests a new one
-  2. streams files
-- implements the communication protocol Stream Relay expects
+- implements the communication protocol Stream Analyzer expects
 
 ## Acceptance criteria
 
-- the dashboard syncs users and devices from the Stream Relay stack
-- polling the audio config of a running device DOESN'T depend on Stream Relay: even if the external
-  services are down, the config MUST be fetched from redis memory
-- the orchestrator MUST be independent of Stream Relay and launch/stop simulated devices even if the
-  external services are down
-- port forwarding: use different ports than Stream Relay does
-- analyze best practices for scalable file provisioning on device containers with audio config
-  - the audio file running on the device MUST be retrievable at any time
+- the dashboard syncs audio streamers from the Stream Analyzer stack
+- polling the audio config of a running audio streamer DOESN'T depend on Stream Analyzer: even if
+  the external services are down, the config MUST be fetched from the internal PostgreSQL
+- the orchestrator MUST be independent of Stream Analyzer and launch/stop simulated audio streamers
+  even if the external services are down
+- port forwarding: use different ports than Stream Analyzer does
+- analyze best practices for scalable file provisioning on audio streamer containers with audio
+  config
+  - the audio file running on the audio streamer MUST be retrievable at any time
 
 ## Out of scope
 
 - JWT, auth, login page
-- PKI for simulated IoT devices
+- PKI for simulated audio streamers
 - audio folders
-- bulk actions on simulated devices
-- REST API orchestrator queries on device status / name identifiers
-
-## Future improvements
-
-- replace Redis with PostgreSQL
+- bulk actions on simulated audio streamers
+- REST API orchestrator queries on audio streamer status / name identifiers
 
 ## Solution documentation
 
@@ -138,37 +125,31 @@ Displays the health of the following services, including the ports they are hard
 
 ```mermaid
 flowchart LR
-    subgraph StreamRelay["Stream Relay"]
+    subgraph StreamAnalyzer["Stream Analyzer"]
         AG["audio gateway"]
-        DEK["dev enc keys"]
         BE["backend"]
     end
 
-    DEV1["dev-uuid 1"]
-    DEV2["dev-uuid 2"]
-    DEVN["dev-uuid n"]
+    STR1["streamer-uuid 1"]
+    STR2["streamer-uuid 2"]
+    STRN["streamer-uuid n"]
 
     S3["S3"]
-    REDIS["Redis"]
+    PG["PostgreSQL"]
     ORCH["orchestrator"]
     FE["frontend"]
 
-    %% Device connections (exactly 2 per device: to audio gateway & dev enc keys)
-    DEV1 --> AG
-    DEV1 --> DEK
-
-    DEV2 --> AG
-    DEV2 --> DEK
-
-    DEVN --> AG
-    DEVN --> DEK
+    %% Streamer connections (to audio gateway)
+    STR1 --> AG
+    STR2 --> AG
+    STRN --> AG
 
     %% Orchestrator connections
     ORCH --> S3
-    ORCH --> REDIS
-    ORCH --> DEV1
-    ORCH --> DEV2
-    ORCH --> DEVN
+    ORCH --> PG
+    ORCH --> STR1
+    ORCH --> STR2
+    ORCH --> STRN
 
     %% Frontend connections
     FE --> ORCH
@@ -181,13 +162,13 @@ flowchart LR
 flowchart LR
     %% Endpoints & Requests (unboxed)
     REQ1[/"POST /audio<br/>multipart/form-data: audio.wav"/]
-    REQ2[/"POST /devices<br/>{ device-id: UUID, audio-config: {...} }"/]
+    REQ2[/"POST /audio-streamers<br/>{ streamer_id: UUID, audio_config: {...} }"/]
 
     %% Main Services & Storage
     ORCH["orchestrator"]
     S3[("S3")]
-    REDIS[("Redis")]
-    DEV["dev-UUID"]
+    PG[("PostgreSQL")]
+    STR["streamer-UUID"]
 
     %% Interactions with step indices on arrows
     REQ1 -- "(1)" --> ORCH
@@ -195,27 +176,27 @@ flowchart LR
 
     REQ2 -- "(3)" --> ORCH
     ORCH -- "(4) check/kill exists" --> S3
-    ORCH -- "(5) audio-config" --> REDIS
-    ORCH -- "(6) Docker API start" --> DEV
+    ORCH -- "(5) audio-config" --> PG
+    ORCH -- "(6) Docker API start" --> STR
 ```
 
-### Redis audio config
+### PostgreSQL audio config
 
-HSET `audio-configs:devices`:
+Table `audio_configs`, created by the orchestrator at startup through an idempotent SeaORM migration
+(see [ADR-003](docs/adr/adr-03.md)):
 
-- Field: device UUID
-- Value (example):
+```sql
+CREATE TABLE audio_configs (
+    streamer_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    sample_rate INTEGER NOT NULL CHECK (sample_rate IN (8000, 12000, 16000, 24000, 48000)),
+    num_channels SMALLINT NOT NULL CHECK (num_channels IN (1, 2)),
+    chunk_seconds BIGINT NOT NULL CHECK (chunk_seconds >= 0),
+    s3_audio_key TEXT NOT NULL
+);
+```
 
-  ```json
-  {
-    "sample_rate":48000,
-    "num_channels":2,
-    "chunk_seconds":60,
-    "s3_audio_key":"bell.wav"
-  }
-  ```
-
-- no TTL
+- one row per audio streamer, keyed by the audio streamer UUID
+- rows are immutable: a second insert for the same UUID is rejected (no overwrite)
 
 ### Circular buffer
 
@@ -265,3 +246,27 @@ flowchart TD
     T3 --> T4
     T4 --> T5
 ```
+
+## Bootstrap data
+
+Idempotent script that seeds a freshly started `docker-compose.yml` stack with sample data. Run it
+from this folder (where `church-bells.wav` lives) after `docker compose up`.
+
+1. ingests `church-bells.wav` with `POST /audio` (upload creates or replaces the file)
+2. registers an audio config + launches a streamer with `POST /audio-streamers`
+   (`chunk_seconds = 1`, `num_channels = 1`, `sample_rate = 48000`)
+
+```bash
+./bootstrap.py
+```
+
+Overridable environment variables: `ORCH_URL` (default `http://localhost:8000`), `AUDIO_FILE`
+(default `church-bells.wav`), `STREAMER_ID` (fixed default UUID, so re-runs target the same
+streamer). Source: [bootstrap.py](bootstrap.py).
+
+Caveats (not verified against a running stack):
+
+- the spec has no `POST /audio-config`: the config is part of the `POST /audio-streamers` body
+- re-running `POST /audio-streamers` with an existing `streamer_id` is not documented in the OpenAPI
+  spec; the "check/kill exists" step in [Create audio config](#create-audio-config) suggests the old
+  container is replaced
