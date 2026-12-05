@@ -4,6 +4,7 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{
     Router,
+    Json,
     extract::{
         State,
         ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade, close_code},
@@ -17,8 +18,9 @@ use rdkafka::{
     producer::{FutureProducer, FutureRecord},
 };
 use tracing::{error, info, warn};
-use utoipa::OpenApi;
+use utoipa::{OpenApi, ToSchema, ToResponse};
 use utoipa_swagger_ui::{Config, SwaggerUi};
+use serde::Serialize;
 
 use crate::packet::PacketHeader;
 
@@ -36,6 +38,21 @@ struct AppState {
     producer: FutureProducer,
     topic: Arc<str>,
 }
+
+#[derive(Serialize, ToResponse, ToSchema)]
+pub struct MsgResponse {
+    pub msg: String,
+}
+
+impl MsgResponse {
+    pub fn from(msg: &str) -> Self {
+        Self {
+            msg: msg.into()
+        }
+    }
+}
+
+
 
 #[tokio::main]
 async fn main() {
@@ -120,7 +137,12 @@ fn build_router(state: AppState) -> Router {
     summary = "Health check",
 )]
 async fn health_check() -> impl IntoResponse {
-    (StatusCode::OK, "ok")
+    (
+        StatusCode::OK,
+        Json(MsgResponse {
+            msg: "Server is up and running".into()
+        })
+    )
 }
 
 #[utoipa::path(

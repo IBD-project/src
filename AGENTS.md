@@ -115,3 +115,8 @@ When generating or editing Markdown documents, adhere to the following formattin
 - Maintain consistent indentation (2 or 4 spaces) for nested sub-lists.
 - Keep nested items wrapped within the 100-120 character limit.
 
+
+## Docker Compose Port Bindings
+- `./simulate-real-streamers/docker-compose.yml`: use `3xxx` range (`3000`, `3001`, ...).
+- `./docker-compose.yml`: use `4xxx` range (`4000`, `4001`, ...).
+- Reserve `x000` for frontend. Assign remaining services consecutively (`x001`, `x002`, ...) with no gaps.

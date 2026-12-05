@@ -9,8 +9,10 @@ use axum::Router;
 use sea_orm::Database;
 use tower_http::cors::CorsLayer;
 use tracing::info;
-use utoipa::OpenApi;
+use utoipa::{OpenApi, ToSchema, ToResponse};
 use utoipa_swagger_ui::{Config as SwaggerConfig, SwaggerUi};
+use serde::Serialize;
+
 
 use crate::{endpoints::ApiDoc, routes::AppState, utils::s3_utils::S3Reader};
 
@@ -31,6 +33,19 @@ const ENV_S3_SECRET_KEY: &str = "S3_SECRET_KEY";
 const ENV_S3_REGION: &str = "S3_REGION";
 const ENV_LIVE_WINDOW_SEGMENTS: &str = "LIVE_WINDOW_SEGMENTS";
 const ENV_MAX_DVR_RANGE_SECONDS: &str = "MAX_DVR_RANGE_SECONDS";
+
+#[derive(Serialize, ToResponse, ToSchema)]
+pub struct MsgResponse {
+    pub msg: String,
+}
+
+impl MsgResponse {
+    pub fn from(msg: &str) -> Self {
+        Self {
+            msg: msg.into()
+        }
+    }
+}
 
 struct ServiceConfig {
     listen_addr: SocketAddr,

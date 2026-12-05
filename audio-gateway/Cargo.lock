@@ -23,6 +23,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "rdkafka",
+ "serde",
  "tokio",
  "tracing",
  "tracing-subscriber",

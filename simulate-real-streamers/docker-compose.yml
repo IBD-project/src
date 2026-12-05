@@ -21,7 +21,7 @@ services:
     image: rustfs/rustfs:1.0.4-glibc
     ports:
       - target: 9001   # Console (UI) port
-        published: 9101
+        published: 3001
         protocol: tcp
         mode: host
     environment:
@@ -43,7 +43,7 @@ services:
     image: ${IMAGE_REGISTRY_URL}/sim-opus/orchestrator:dev
     build: ./orchestrator
     ports:
-      - "8000:8000"
+      - "3002:8000"
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
 
@@ -75,7 +75,7 @@ services:
     image: ${IMAGE_REGISTRY_URL}/sim-opus/frontend:dev
     build: ./frontend
     ports:
-      - "8888:80"
+      - "3000:80"
     networks:
       - frontend-net
     extra_hosts:

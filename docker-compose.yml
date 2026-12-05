@@ -20,7 +20,7 @@ services:
     image: rustfs/rustfs:1.0.5-glibc
     ports:
       - target: 9001   # Console (UI) port
-        published: 9001
+        published: 4001
         protocol: tcp
         mode: host
     environment:
@@ -98,7 +98,7 @@ services:
       kafka:
         condition: service_healthy
     ports:
-      - "8484:8080"
+      - "4002:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: local
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
@@ -120,7 +120,7 @@ services:
       kafka:
         condition: service_healthy
     ports:
-      - "4444:4444"
+      - "4003:4444"
     environment:
       LISTEN_ADDR: 0.0.0.0:4444
       KAFKA_BROKERS: kafka:9092
@@ -142,7 +142,7 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "8080:8080"
+      - "4004:8080"
     environment:
       LISTEN_ADDR: 0.0.0.0:8080
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -200,7 +200,7 @@ services:
       rustfs:
         condition: service_healthy
     ports:
-      - "8082:8082"
+      - "4005:8082"
     environment:
       LISTEN_ADDR: 0.0.0.0:8082
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -232,7 +232,7 @@ services:
       core-backend:
         condition: service_started
     ports:
-      - "3000:80"
+      - "4000:80"
     networks:
       - web-net
     healthcheck:
