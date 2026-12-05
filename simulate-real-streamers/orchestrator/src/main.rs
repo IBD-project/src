@@ -8,6 +8,7 @@ use crate::utils::{db_utils, docker_utils, s3_utils};
 use serde::Serialize;
 use serde_repr::{Deserialize_repr, Serialize_repr};
 use std::env;
+use std::sync::LazyLock;
 
 use axum::Router;
 use reqwest::Client;
@@ -21,7 +22,6 @@ pub mod entities;
 pub mod migrations;
 pub mod utils;
 
-pub const API_PORT: u16 = 8000;
 
 const ENV_DATABASE_URL: &str = "DATABASE_URL";
 const ENV_STREAMER_DCKR_IMG_NAME: &str = "STREAMER_DCKR_IMG_NAME";
@@ -29,11 +29,22 @@ const ENV_STREAMER_DCKR_CONTAINER_PREFIX: &str = "STREAMER_DCKR_CONTAINER_PREFIX
 const ENV_STREAMER_DCKR_SVC_PREFIX: &str = "STREAMER_DCKR_SVC_PREFIX";
 const ENV_AUDIO_GATEWAY_URL: &str = "AUDIO_GATEWAY_URL";
 
+const DEFAULT_API_PORT: &str = "8080";
+const ENV_API_PORT: &str = "API_PORT";
 const ENV_S3_USER: &str = "S3_ADMIN_USER";
 const ENV_S3_PASSWORD: &str = "S3_ADMIN_PASSWORD";
 const ENV_S3_ENDPOINT_URL: &str = "S3_ENDPOINT_URL";
 const ENV_S3_REGION: &str = "S3_REGION";
 const ENV_S3_AUDIO_BUCKET: &str = "S3_AUDIO_BUCKET";
+
+pub static API_PORT: LazyLock<u16> = LazyLock::new(|| {
+    std::env::var(ENV_API_PORT)
+        .unwrap_or_else(|_| DEFAULT_API_PORT.to_string())
+        .parse()
+        .expect("API PORT must be a valid port number")
+});
+
+
 
 
 pub type NumChannelsType = u8;
@@ -165,7 +176,7 @@ async fn start_web_server(state: Arc<AppState>) {
         .merge(endpoints::app_router())
         .with_state(state);
 
-    let addr = SocketAddr::from(([0, 0, 0, 0], API_PORT));
+    let addr = SocketAddr::from(([0, 0, 0, 0], *API_PORT));
     let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
     tracing::info!("Webserver running on {}", addr);
 
@@ -218,6 +229,8 @@ async fn main() {
                 .add_directive(tracing::Level::INFO.into()),
         )
         .init();
+
+
 
     let db: DatabaseConnection = db_utils::connect_and_migrate(&get_env_var(ENV_DATABASE_URL)).await;
     let docker = docker_utils::connect_docker().await;

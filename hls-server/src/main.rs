@@ -12,11 +12,11 @@ use tracing::info;
 use utoipa::{OpenApi, ToSchema, ToResponse};
 use utoipa_swagger_ui::{Config as SwaggerConfig, SwaggerUi};
 use serde::Serialize;
+use std::sync::LazyLock;
 
 
 use crate::{endpoints::ApiDoc, routes::AppState, utils::s3_utils::S3Reader};
 
-const DEFAULT_LISTEN_ADDR: &str = "0.0.0.0:8082";
 const DEFAULT_S3_ENDPOINT: &str = "http://localhost:9000";
 const DEFAULT_S3_BUCKET: &str = "real-time-streams";
 const DEFAULT_S3_REGION: &str = "us-east-1";
@@ -24,7 +24,6 @@ const DEFAULT_LIVE_WINDOW_SEGMENTS: u64 = 10;
 const MIN_LIVE_WINDOW_SEGMENTS: u64 = 3;
 const DEFAULT_MAX_DVR_RANGE_SECONDS: i64 = 86_400;
 
-const ENV_LISTEN_ADDR: &str = "LISTEN_ADDR";
 const ENV_DATABASE_URL: &str = "DATABASE_URL";
 const ENV_S3_ENDPOINT: &str = "S3_ENDPOINT";
 const ENV_S3_BUCKET: &str = "S3_BUCKET";
@@ -33,6 +32,16 @@ const ENV_S3_SECRET_KEY: &str = "S3_SECRET_KEY";
 const ENV_S3_REGION: &str = "S3_REGION";
 const ENV_LIVE_WINDOW_SEGMENTS: &str = "LIVE_WINDOW_SEGMENTS";
 const ENV_MAX_DVR_RANGE_SECONDS: &str = "MAX_DVR_RANGE_SECONDS";
+
+const DEFAULT_API_PORT: &str = "8080";
+const ENV_API_PORT: &str = "API_PORT";
+
+pub static API_PORT: LazyLock<u16> = LazyLock::new(|| {
+    std::env::var(ENV_API_PORT)
+        .unwrap_or_else(|_| DEFAULT_API_PORT.to_string())
+        .parse()
+        .expect("API PORT must be a valid port number")
+});
 
 #[derive(Serialize, ToResponse, ToSchema)]
 pub struct MsgResponse {
@@ -48,7 +57,6 @@ impl MsgResponse {
 }
 
 struct ServiceConfig {
-    listen_addr: SocketAddr,
     database_url: String,
     s3_endpoint: String,
     s3_bucket: String,
@@ -69,10 +77,6 @@ fn get_env_or(key: &str, default: &str) -> String {
 
 impl ServiceConfig {
     fn from_env() -> Self {
-        let listen_addr: SocketAddr = get_env_or(ENV_LISTEN_ADDR, DEFAULT_LISTEN_ADDR)
-            .parse()
-            .expect("LISTEN_ADDR must be a valid socket address");
-
         let live_window_segments: u64 = std::env::var(ENV_LIVE_WINDOW_SEGMENTS)
             .ok()
             .and_then(|v| v.parse().ok())
@@ -86,7 +90,6 @@ impl ServiceConfig {
             .unwrap_or(DEFAULT_MAX_DVR_RANGE_SECONDS);
 
         Self {
-            listen_addr,
             database_url: get_env_var(ENV_DATABASE_URL),
             s3_endpoint: get_env_or(ENV_S3_ENDPOINT, DEFAULT_S3_ENDPOINT),
             s3_bucket: get_env_or(ENV_S3_BUCKET, DEFAULT_S3_BUCKET),
@@ -129,11 +132,10 @@ async fn main() {
     });
 
     let app = build_router(state);
-    info!(listen_addr = %config.listen_addr, "starting hls-server");
 
-    let listener = tokio::net::TcpListener::bind(config.listen_addr)
-        .await
-        .expect("failed to bind TCP listener");
+    let addr = SocketAddr::from(([0, 0, 0, 0], *API_PORT));
+    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+    tracing::info!("Webserver running on {}", addr);
 
     axum::serve(
         listener,

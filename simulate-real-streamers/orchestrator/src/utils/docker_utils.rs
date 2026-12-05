@@ -16,7 +16,6 @@ use std::str::FromStr;
 use std::time::Duration;
 use tokio::time::sleep;
 use uuid::Uuid;
-use crate::API_PORT;
 
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToResponse, ToSchema)]
@@ -237,7 +236,7 @@ pub async fn launch_container(
         format!("CHUNK_DURATION_SECONDS={}", chunk_duration_seconds),
         format!("AUDIO_GATEWAY_URL={}", audio_gateway_url),
 
-        format!("GET_AUDIO_FILE_EP_URL=http://host.docker.internal:{}/audio", API_PORT),
+        format!("GET_AUDIO_FILE_EP_URL=http://host.docker.internal:{}/audio", *crate::API_PORT),
         format!("S3_AUDIO_KEY={}", s3_audio_key),
     ];
 

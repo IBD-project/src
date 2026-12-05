@@ -6,6 +6,7 @@ use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
 use tracing::info;
 use utoipa::{OpenApi, ToResponse, ToSchema};
 use utoipa_swagger_ui::{Config, SwaggerUi};
+use std::sync::LazyLock;
 
 pub mod dto;
 pub mod endpoints;
@@ -21,11 +22,18 @@ use endpoints::streamers::{
     update::{__path_update_streamer, update_streamer},
 };
 
-const DEFAULT_LISTEN_ADDR: &str = "0.0.0.0:8080";
 const INIT_MIGRATION_SQL: &str = include_str!("../migrations/001_init.sql");
 
-const ENV_LISTEN_ADDR: &str = "LISTEN_ADDR";
+const DEFAULT_API_PORT: &str = "8080";
+const ENV_API_PORT: &str = "API_PORT";
 const ENV_DATABASE_URL: &str = "DATABASE_URL";
+
+pub static API_PORT: LazyLock<u16> = LazyLock::new(|| {
+    std::env::var(ENV_API_PORT)
+        .unwrap_or_else(|_| DEFAULT_API_PORT.to_string())
+        .parse()
+        .expect("API PORT must be a valid port number")
+});
 
 #[derive(Clone)]
 pub struct AppState {
@@ -67,10 +75,7 @@ async fn main() {
         )
         .init();
 
-    let listen_addr: SocketAddr = std::env::var(ENV_LISTEN_ADDR)
-        .unwrap_or_else(|_| DEFAULT_LISTEN_ADDR.to_string())
-        .parse()
-        .expect("LISTEN_ADDR must be a valid socket address");
+
 
     let database_url = get_env_var(ENV_DATABASE_URL);
     let db = Database::connect(&database_url)
@@ -85,11 +90,9 @@ async fn main() {
     let state = AppState { db: Arc::new(db) };
     let app = build_router(state);
 
-    info!(%listen_addr, "starting core-backend");
-
-    let listener = tokio::net::TcpListener::bind(listen_addr)
-        .await
-        .expect("failed to bind TCP listener");
+    let addr = SocketAddr::from(([0, 0, 0, 0], *API_PORT));
+    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+    tracing::info!("Webserver running on {}", addr);
 
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())

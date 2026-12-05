@@ -19,6 +19,7 @@ use rdkafka::{
 use sea_orm::Database;
 use tracing::{error, info, warn};
 use uuid::Uuid;
+use std::sync::LazyLock;
 
 use crate::{
     packet::PacketHeader,
@@ -27,7 +28,7 @@ use crate::{
     window::{ClosedWindow, WindowManager},
 };
 
-const DEFAULT_LISTEN_ADDR: &str = "0.0.0.0:8081";
+
 const DEFAULT_KAFKA_BROKERS: &str = "localhost:9092";
 const DEFAULT_KAFKA_TOPIC: &str = "audio-streams";
 const DEFAULT_KAFKA_GROUP_ID: &str = "audio-disk-saver";
@@ -37,8 +38,18 @@ const DEFAULT_S3_REGION: &str = "us-east-1";
 const DEFAULT_IDLE_TIMEOUT_MS: u64 = 2500;
 const IDLE_TICK_INTERVAL: Duration = Duration::from_millis(250);
 
+const DEFAULT_API_PORT: &str = "8080";
+const ENV_API_PORT: &str = "API_PORT";
+
+pub static API_PORT: LazyLock<u16> = LazyLock::new(|| {
+    std::env::var(ENV_API_PORT)
+        .unwrap_or_else(|_| DEFAULT_API_PORT.to_string())
+        .parse()
+        .expect("API PORT must be a valid port number")
+});
+
+
 struct Config {
-    listen_addr: SocketAddr,
     kafka_brokers: String,
     kafka_topic: String,
     kafka_group_id: String,
@@ -53,17 +64,12 @@ struct Config {
 
 impl Config {
     fn from_env() -> Self {
-        let listen_addr: SocketAddr = std::env::var("LISTEN_ADDR")
-            .unwrap_or_else(|_| DEFAULT_LISTEN_ADDR.to_string())
-            .parse()
-            .expect("LISTEN_ADDR must be a valid socket address");
         let idle_timeout_ms: u64 = std::env::var("IDLE_TIMEOUT_MS")
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(DEFAULT_IDLE_TIMEOUT_MS);
 
         Self {
-            listen_addr,
             kafka_brokers: std::env::var("KAFKA_BROKERS")
                 .unwrap_or_else(|_| DEFAULT_KAFKA_BROKERS.to_string()),
             kafka_topic: std::env::var("KAFKA_TOPIC")
@@ -263,9 +269,9 @@ async fn main() {
         .expect("failed to subscribe to Kafka topic");
 
     let app = Router::new().route("/health/check", get(health_check));
-    let listener = tokio::net::TcpListener::bind(cfg.listen_addr)
-        .await
-        .expect("failed to bind health-check listener");
+    let addr = SocketAddr::from(([0, 0, 0, 0], *API_PORT));
+    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+    tracing::info!("Webserver running on {}", addr);
     tokio::spawn(async move {
         if let Err(err) = axum::serve(listener, app).await {
             error!(%err, "health-check server error");
@@ -273,7 +279,6 @@ async fn main() {
     });
 
     info!(
-        listen_addr = %cfg.listen_addr,
         kafka_brokers = %cfg.kafka_brokers,
         kafka_topic = %cfg.kafka_topic,
         kafka_group_id = %cfg.kafka_group_id,

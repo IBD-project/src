@@ -21,17 +21,25 @@ use tracing::{error, info, warn};
 use utoipa::{OpenApi, ToSchema, ToResponse};
 use utoipa_swagger_ui::{Config, SwaggerUi};
 use serde::Serialize;
-
+use std::sync::LazyLock;
 use crate::packet::PacketHeader;
 
 const KAFKA_CONN_TIMEOUT_MS: &str = "5000";
 const KAFKA_CONN_BACKOFF_MS: &str = "500";
 const KAFKA_CONN_BACKOFF_MAX_MS: &str = "10000";
 
-const DEFAULT_LISTEN_ADDR: &str = "0.0.0.0:4444";
+const DEFAULT_API_PORT: &str = "8080";
+const ENV_API_PORT: &str = "API_PORT";
 const DEFAULT_KAFKA_BROKERS: &str = "localhost:9092";
 const DEFAULT_KAFKA_TOPIC: &str = "audio-streams";
 const KAFKA_DELIVERY_TIMEOUT: Duration = Duration::from_secs(5);
+
+pub static API_PORT: LazyLock<u16> = LazyLock::new(|| {
+    std::env::var(ENV_API_PORT)
+        .unwrap_or_else(|_| DEFAULT_API_PORT.to_string())
+        .parse()
+        .expect("API PORT must be a valid port number")
+});
 
 #[derive(Clone)]
 struct AppState {
@@ -63,10 +71,6 @@ async fn main() {
         )
         .init();
 
-    let listen_addr: SocketAddr = std::env::var("LISTEN_ADDR")
-        .unwrap_or_else(|_| DEFAULT_LISTEN_ADDR.to_string())
-        .parse()
-        .expect("LISTEN_ADDR must be a valid socket address");
 
     let kafka_brokers =
         std::env::var("KAFKA_BROKERS").unwrap_or_else(|_| DEFAULT_KAFKA_BROKERS.to_string());
@@ -89,11 +93,9 @@ async fn main() {
 
     let app = build_router(state);
 
-    info!(%listen_addr, %kafka_brokers, %kafka_topic, "starting audio-gateway");
-
-    let listener = tokio::net::TcpListener::bind(listen_addr)
-        .await
-        .expect("failed to bind TCP listener");
+    let addr = SocketAddr::from(([0, 0, 0, 0], *API_PORT));
+    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+    tracing::info!("Webserver running on {}", addr);
 
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())

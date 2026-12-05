@@ -120,16 +120,16 @@ services:
       kafka:
         condition: service_healthy
     ports:
-      - "4003:4444"
+      - "4003:4003"
     environment:
-      LISTEN_ADDR: 0.0.0.0:4444
+      API_PORT: 4003
       KAFKA_BROKERS: kafka:9092
       KAFKA_TOPIC: audio-streams
       RUST_LOG: audio_gateway=info
     networks:
       - kafka-net
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:4444/health/check || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://localhost:$${API_PORT}/health/check || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -142,16 +142,16 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "4004:8080"
+      - "4004:4004"
     environment:
-      LISTEN_ADDR: 0.0.0.0:8080
+      API_PORT: 4004
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       RUST_LOG: core_backend=info
     networks:
       - db-net
       - web-net
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8080/health/check || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://localhost:$${API_PORT}/health/check || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -168,7 +168,7 @@ services:
       rustfs:
         condition: service_healthy
     environment:
-      LISTEN_ADDR: 0.0.0.0:8081
+      API_PORT: 8080
       KAFKA_BROKERS: kafka:9092
       KAFKA_TOPIC: audio-streams
       KAFKA_GROUP_ID: audio-disk-saver
@@ -185,7 +185,7 @@ services:
       - db-net
       - s3-net
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8081/health/check || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://localhost:$${API_PORT}}/health/check || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -202,7 +202,7 @@ services:
     ports:
       - "4005:8082"
     environment:
-      LISTEN_ADDR: 0.0.0.0:8082
+      API_PORT: 4005
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       S3_ENDPOINT: http://rustfs:9000
       S3_BUCKET: real-time-streams
@@ -217,7 +217,7 @@ services:
       - s3-net
       - web-net
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8082/health/check || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://localhost:$${API_PORT}/health/check || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
