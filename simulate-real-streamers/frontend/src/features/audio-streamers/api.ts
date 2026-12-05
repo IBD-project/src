@@ -3,10 +3,10 @@ import { CreateAudioStreamerPayload, AudioStreamer } from './types';
 
 export const audioStreamersApi = {
   /**
-   * List all registered audio streamers: GET /api/audio-streamers
+   * List all registered audio streamers: GET /streamers
    */
   async listAudioStreamers(): Promise<AudioStreamer[]> {
-    const raw = await request<unknown>('/api/analyzer', '/api/audio-streamers', {
+    const raw = await request<unknown>('/api/analyzer', '/streamers', {
       method: 'GET',
       errorContextTitle: 'Failed to fetch audio streamers',
     });
@@ -34,20 +34,20 @@ export const audioStreamersApi = {
   },
 
   /**
-   * Register a new audio streamer: POST /api/audio-streamers
+   * Register a new audio streamer: POST /streamers
    */
   async createAudioStreamer(payload: CreateAudioStreamerPayload): Promise<AudioStreamer> {
     const body: Record<string, unknown> = {
       name: payload.name,
     };
 
-    const raw = await request<unknown>('/api/analyzer', '/api/audio-streamers', {
+    const raw = await request<unknown>('/api/analyzer', '/streamers', {
       method: 'POST',
       body: JSON.stringify(body),
       errorContextTitle: 'Failed to register audio streamer',
     });
 
-    // POST /api/audio-streamers may omit submitted fields in its response,
+    // POST /streamers may omit submitted fields in its response,
     // so fall back to the payload values for anything omitted.
     return normalizeAudioStreamer({
       ...body,

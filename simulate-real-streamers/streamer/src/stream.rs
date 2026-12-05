@@ -294,6 +294,10 @@ mod tests {
 
                 let webm_data = &bin[PACKET_HEADER_LEN..];
                 assert!(!webm_data.is_empty(), "WebM stream must not be empty");
+                assert!(
+                    webm_data.windows(8).any(|w| w == b"OpusHead"),
+                    "WebM audio track must carry OpusHead CodecPrivate"
+                );
             }
         });
 

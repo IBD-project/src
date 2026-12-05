@@ -1,7 +1,7 @@
 services:
   sim-opus-streamer:
     image: sim-opus-audio-streamer
-    build: ./audio-streamer
+    build: ./streamer
     environment:
       STREAMER_ID: "00000000-0000-0000-0000-000000000000"
       # Allowed values: 8000, 12000, 16000, 24000, 48000

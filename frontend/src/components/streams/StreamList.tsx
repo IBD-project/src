@@ -19,7 +19,7 @@ export function StreamList({
   const [filter, setFilter] = useState('');
   const q = filter.trim().toLowerCase();
   const items = (query.data ?? []).filter(
-    (s) => !q || s.id.toLowerCase().includes(q) || (s.name ?? '').toLowerCase().includes(q),
+    (s) => !q || s.id.toLowerCase().includes(q) || s.name.toLowerCase().includes(q),
   );
 
   let body;
@@ -45,8 +45,8 @@ export function StreamList({
           error={query.error}
           hint={
             <>
-              <code>GET /api/streams</code> is a proposed core-backend endpoint, not implemented yet. A stream can still
-              be opened directly at <code>/streams/&lt;uuid&gt;</code>.
+              Source: core-backend <code>GET /api/streamers</code>. A stream can still be opened directly at{' '}
+              <code>/streams/&lt;uuid&gt;</code>.
             </>
           }
           onRetry={() => void query.refetch()}

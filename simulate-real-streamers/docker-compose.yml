@@ -54,7 +54,7 @@ services:
       S3_REGION: ${S3_REGION}
       S3_AUDIO_BUCKET: ${S3_AUDIO_BUCKET}
 
-      STREAMER_DCKR_IMG_NAME: ${IMAGE_REGISTRY_URL}/sim-opus/streamer:dev
+      STREAMER_DCKR_IMG_NAME: sim-opus-audio-streamer
       STREAMER_DCKR_CONTAINER_PREFIX: "opus-streamer"
       AUDIO_GATEWAY_URL: "http://host.docker.internal:4003"
     volumes:

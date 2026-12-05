@@ -200,7 +200,7 @@ services:
       rustfs:
         condition: service_healthy
     ports:
-      - "4005:8082"
+      - "4005:4005"
     environment:
       API_PORT: 4005
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}

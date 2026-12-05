@@ -1,6 +1,6 @@
 use std::{net::SocketAddr, sync::Arc};
 
-use axum::{Router, http::StatusCode, response::IntoResponse, routing::{get, post}};
+use axum::{Json, Router, http::StatusCode, response::IntoResponse, routing::{get, post}};
 use serde::Serialize;
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
 use tracing::info;
@@ -35,6 +35,20 @@ pub static API_PORT: LazyLock<u16> = LazyLock::new(|| {
         .expect("API PORT must be a valid port number")
 });
 
+
+#[derive(Serialize, ToResponse, ToSchema)]
+pub struct MsgResponse {
+    pub msg: String,
+}
+
+impl MsgResponse {
+    pub fn from(msg: &str) -> Self {
+        Self {
+            msg: msg.into()
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct AppState {
     pub db: Arc<DatabaseConnection>,
@@ -51,10 +65,6 @@ impl ErrResponse {
     }
 }
 
-#[derive(Serialize, ToResponse, ToSchema)]
-pub struct MsgResponse {
-    pub msg: String,
-}
 
 impl MsgResponse {
     pub fn new(msg: impl Into<String>) -> Self {
@@ -144,13 +154,18 @@ fn build_router(state: AppState) -> Router {
     get,
     path = "/health/check",
     responses(
-        (status = OK, body = String, description = "Service is healthy")
+        (status = OK, body = MsgResponse, description = "Service is healthy")
     ),
     tag = "Health",
     summary = "Health check",
 )]
 async fn health_check() -> impl IntoResponse {
-    (StatusCode::OK, "ok")
+    (
+        StatusCode::OK,
+        Json(MsgResponse {
+            msg: "Server is up and running".into()
+        })
+    )
 }
 
 async fn shutdown_signal() {

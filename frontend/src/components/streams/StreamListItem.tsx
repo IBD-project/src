@@ -55,7 +55,7 @@ export function StreamListItem({
       >
         <LiveDot live={live} />
         <div className="si-text">
-          <div className="si-name">{stream.name ?? 'Unnamed stream'}</div>
+          <div className="si-name">{stream.name}</div>
           <div className="si-meta">{stream.id}</div>
           <div className={cx('si-status', live && 'live')}>{statusText(status)}</div>
         </div>

@@ -6,7 +6,7 @@ import { RECENT_WINDOW_MS, SEG_MS } from '../config';
 import { streamStatus, type StreamStatus } from '../lib/timeline';
 import { useNow } from './useNow';
 
-/** PROPOSED core-backend endpoint; errors (404) until core-backend implements it. */
+/** First page (up to 100) of core-backend `GET /streamers`. */
 export function useStreams() {
   return useQuery({
     queryKey: ['streams'],

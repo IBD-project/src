@@ -1,4 +1,4 @@
-/** Non-2xx response. `message` is the service's `{ "error": "..." }` body when present. */
+/** Non-2xx response. `message` is the service's `{ "err" | "error": "..." }` body when present. */
 export class ApiError extends Error {
   readonly status: number;
   readonly url: string;
@@ -18,8 +18,10 @@ async function request(url: string, accept: string, signal?: AbortSignal): Promi
   let message = res.statusText || `HTTP ${res.status}`;
   try {
     const body: unknown = await res.json();
-    if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') {
-      message = body.error;
+    if (body && typeof body === 'object') {
+      // core-backend ErrResponse uses `err`; other services use `error`.
+      if ('err' in body && typeof body.err === 'string') message = body.err;
+      else if ('error' in body && typeof body.error === 'string') message = body.error;
     }
   } catch {
     // Body is not JSON (e.g. an nginx error page): keep the status text.

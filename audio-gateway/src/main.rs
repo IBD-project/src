@@ -133,7 +133,7 @@ fn build_router(state: AppState) -> Router {
     get,
     path = "/health/check",
     responses(
-        (status = OK, body = String, description = "Service is healthy")
+        (status = OK, body = MsgResponse, description = "Service is healthy")
     ),
     tag = "Health",
     summary = "Health check",

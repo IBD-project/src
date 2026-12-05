@@ -14,7 +14,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-ORCH_URL = os.environ.get("ORCH_URL", "http://localhost:8000").rstrip("/")
+ORCH_URL = os.environ.get("ORCH_URL", "http://localhost:3002").rstrip("/")
 AUDIO_FILE = Path(os.environ.get("AUDIO_FILE", "church-bells.wav"))
 STREAMER_ID = os.environ.get("STREAMER_ID", "00000000-0000-4000-8000-0000000b3115")
 

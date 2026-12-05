@@ -8,13 +8,25 @@ export interface SegmentSummary {
   discontinuity: boolean;
 }
 
-/**
- * PROPOSED: core-backend does not serve this yet.
- * Mirrors the `stream` table in core-backend/migrations/001_init.sql.
- */
+/** core-backend `StreamerResponse` (GET /streamers, GET /streamers/{id}). */
 export interface StreamInfo {
+  /** UUID. */
   id: string;
-  name: string | null;
+  name: string;
   /** RFC 3339 timestamp. */
   created_at: string;
+}
+
+/** core-backend `PageMetadata`. `current_page` starts at 1. */
+export interface PageMetadata {
+  current_page: number;
+  page_size: number;
+  total_items: number;
+  total_pages: number;
+}
+
+/** core-backend `PaginatedResponse_<T>`. */
+export interface Paginated<T> {
+  items: T[];
+  metadata: PageMetadata;
 }
